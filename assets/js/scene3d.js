@@ -1,5 +1,5 @@
 /* ==========================================================================
-   NOVERA — scènes 3D temps réel (Three.js).
+   IMMO PLUS — scènes 3D temps réel (Three.js).
    1. Héro   : skyline architectural en lente orbite, parallaxe au pointeur.
    2. Viewer : maquette de villa manipulable — extérieur, coupe, plan.
    Le site reste parfaitement lisible si le module ne se charge pas :
@@ -12,7 +12,7 @@ let THREE;
 try {
   THREE = await import('three');
 } catch {
-  console.info('[NOVERA] Three.js indisponible — rendu 2D de repli conservé.');
+  console.info('[IMMO PLUS] Three.js indisponible — rendu 2D de repli conservé.');
   document.getElementById('viewerHint')?.remove();
 }
 
@@ -468,6 +468,6 @@ if (THREE) {
     buildHero();
     buildViewer();
   } catch (err) {
-    console.warn('[NOVERA] Scène 3D interrompue :', err);
+    console.warn('[IMMO PLUS] Scène 3D interrompue :', err);
   }
 }

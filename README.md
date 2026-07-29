@@ -1,16 +1,21 @@
-# NOVERA — site vitrine immobilier de prestige
+# IMMO PLUS — site vitrine immobilier de prestige
 
 Site vitrine one-page pour une agence immobilière haut de gamme, avec deux
 scènes 3D temps réel, un catalogue filtrable et un tunnel d’estimation en
 trois étapes. Aucun framework, aucun build : on ouvre le dossier et ça tourne.
 
-**Marque :** NOVERA — Immobilier de prestige
-**Téléphone affiché :** +33 6 39 98 42 07
-**Adresse :** 18 avenue Montaigne, 75008 Paris
+**Marque :** IMMO PLUS — Immobilier de prestige
+**Téléphone affiché :** 77 000 00 00 (`+221 77 000 00 00`)
+**Adresse :** Route des Almadies, Dakar, Sénégal
+**Marché :** Dakar et Petite-Côte — prix en francs CFA (XOF)
 
-> Site de démonstration. L’agence, les biens, les avis et les coordonnées sont
-> fictifs. Le numéro appartient à la plage `06 39 98 xx xx` réservée par
-> l’ARCEP aux œuvres de fiction : il ne peut appartenir à personne.
+> Site de démonstration : l’agence, les biens et les avis sont fictifs.
+>
+> **Le numéro est un espace réservé à remplacer par le vôtre.** Contrairement
+> à la France, le Sénégal n’a pas de plage de numéros réservée à la fiction ;
+> `77 000 00 00` a donc été choisi parce qu’aucun opérateur n’attribue cette
+> séquence — le site peut être publié sans faire sonner le téléphone d’un
+> inconnu. Voir « Modifier le contenu » pour le remplacer.
 
 ## Lancer le site
 
@@ -49,10 +54,8 @@ l’écran, et respectent `prefers-reduced-motion`.
 
 ## Visuels
 
-Les huit photographies d’architecture ont été générées avec **Higgsfield**
-(modèle `soul_location`). Elles sont chargées depuis le CDN Higgsfield ; les
-noms de trois biens du catalogue (Casa del Mirador, Penthouse du Trocadéro,
-Villa des Cyprès) viennent des titres proposés par le modèle.
+Les photographies d’architecture ont été générées avec **Higgsfield**
+(modèle `soul_location`) et sont chargées depuis le CDN Higgsfield.
 
 Pour héberger les images avec le site — recommandé, le CDN n’offrant aucune
 garantie de durée :
@@ -73,8 +76,12 @@ lieu d’afficher un trou.
   dans `index.html`.
 - **Avis** : tableau `TESTIMONIALS`, même fichier.
 - **Couleurs et typographie** : variables `:root` en tête de `style.css`.
-- **Téléphone** : présent dans `index.html` (liens `tel:`, JSON-LD, pied de
-  page) — un rechercher-remplacer sur `+33639984207` et `+33 6 39 98 42 07`.
+- **Téléphone** : présent uniquement dans `index.html` (liens `tel:`, JSON-LD,
+  navigation, pied de page, barre mobile). Deux rechercher-remplacer suffisent :
+  `+221770000000` pour les liens `tel:` et `77 000 00 00` pour l’affichage.
+- **Prix** : champ `price` de chaque bien, en francs CFA sans séparateur. Les
+  cartes affichent une forme courte (« 850 M FCFA »), la fiche le montant exact
+  — voir `prixCourt` et `prixExact` dans `main.js`.
 
 ## Formulaire d’estimation
 
@@ -93,6 +100,12 @@ gestionnaire `submit` de `assets/js/main.js`.
 - Sans WebGL, le héro conserve son dégradé de repli et le reste fonctionne.
 - Testé au clavier, au pointeur et au doigt, de 390 px à 1440 px, sans
   débordement horizontal.
+
+## Devise
+
+Les prix sont en **francs CFA (XOF)**, parité fixe `1 € = 655,957 FCFA`. Pour
+repasser à une autre devise, il suffit de modifier `prixCourt` et `prixExact`
+en tête de `assets/js/main.js` — le reste du site n’en sait rien.
 
 ## Licence des dépendances
 

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   NOVERA — interactions : préloader, révélations, filtres, fiche bien,
+   IMMO PLUS — interactions : préloader, révélations, filtres, fiche bien,
    formulaire d’estimation en trois étapes, curseur et micro-animations.
    ========================================================================== */
 
@@ -9,9 +9,18 @@ const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const euros = new Intl.NumberFormat('fr-FR', {
-  style: 'currency', currency: 'EUR', maximumFractionDigits: 0,
-});
+/* Les prix dakarois se comptent en centaines de millions : la carte affiche
+   une forme courte lisible, la fiche détaillée le montant exact. */
+const nombre = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+/* Les milliards gardent une décimale : 1,2 Md ne doit pas s’arrondir à 1 Md. */
+const nombreDecimal = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+
+const prixExact = (n) => `${nombre.format(n)} FCFA`;
+
+const prixCourt = (n) =>
+  n >= 1e9
+    ? `${nombreDecimal.format(n / 1e9)} Md FCFA`
+    : `${nombre.format(Math.round(n / 1e6))} M FCFA`;
 
 /* ----------------------------- PRÉLOADER ----------------------------- */
 (function preloader() {
@@ -168,7 +177,7 @@ $$('[data-count]').forEach((el) => counters.observe(el));
         <img class="card__img" src="${p.image}" alt="${p.name} — ${p.city}"
              loading="${i < 3 ? 'eager' : 'lazy'}" decoding="async">
         <span class="card__tag">${p.tag}</span>
-        <span class="card__price">${euros.format(p.price)}</span>
+        <span class="card__price">${prixCourt(p.price)}</span>
       </span>
       <span class="card__body">
         <span class="card__name">${p.name}</span>
@@ -261,7 +270,7 @@ function openModal(id) {
   $('#modalTitle').textContent = p.name;
   $('#modalLoc').textContent = `${p.city} · ${p.region}`;
   $('#modalDesc').textContent = p.description;
-  $('#modalPrice').textContent = euros.format(p.price);
+  $('#modalPrice').textContent = prixExact(p.price);
   $('#modalSpecs').innerHTML = `
     <li><strong>${p.surface}</strong> m² habitables</li>
     <li><strong>${p.rooms}</strong> pièces</li>
@@ -372,8 +381,8 @@ $('#modal')?.addEventListener('keydown', (e) => {
     const data = new FormData(form);
     const prenom = String(data.get('nom') || '').trim().split(' ')[0];
     $('#doneMsg').textContent = prenom
-      ? `Merci ${prenom}. Un conseiller NOVERA vous rappelle sous 24 h ouvrées au ${data.get('tel')}.`
-      : 'Un conseiller NOVERA vous rappelle sous 24 h ouvrées.';
+      ? `Merci ${prenom}. Un conseiller IMMO PLUS vous rappelle sous 24 h ouvrées au ${data.get('tel')}.`
+      : 'Un conseiller IMMO PLUS vous rappelle sous 24 h ouvrées.';
     if (bar) bar.style.width = '100%';
     show(4);
   });
