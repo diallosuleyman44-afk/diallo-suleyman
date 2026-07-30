@@ -183,6 +183,7 @@ function cardMarkup(v) {
           <li>${v.fuel}</li>
           <li>${v.gearbox}</li>
           <li>${v.engine ?? v.power}</li>
+          ${v.color ? `<li>${v.color}</li>` : ''}
         </ul>
         <div class="car-foot">
           <span class="car-price">
@@ -247,7 +248,10 @@ function renderCars(key) {
     if (!v) return;
     lastFocus = document.activeElement;
 
-    const msg = `Bonjour Express Automobile, je suis intéressé(e) par la ${v.brand} ${v.model} ${v.year} affichée à ${prixExact(v.price)}. Est-elle toujours disponible ?`;
+    /* La couleur est reprise dans le message : deux véhicules identiques au
+       même prix, seule la teinte permet au conseiller de savoir lequel. */
+    const teinte = v.color ? ` ${v.color.toLowerCase()}` : '';
+    const msg = `Bonjour Express Automobile, je suis intéressé(e) par la ${v.brand} ${v.model} ${v.year}${teinte} affichée à ${prixExact(v.price)}. Est-elle toujours disponible ?`;
 
     modal = document.createElement('div');
     modal.className = 'modal';
@@ -259,7 +263,7 @@ function renderCars(key) {
         <button class="modal-close" type="button" aria-label="Fermer"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
         ${galleryMarkup(v)}
         <div class="modal-body">
-          <span class="car-brand">${v.brand} · ${v.state === 'neuf' ? 'Véhicule neuf' : 'Occasion contrôlée'}</span>
+          <span class="car-brand">${v.brand} · ${v.state === 'neuf' ? 'Véhicule neuf' : 'Occasion contrôlée'}${v.color ? ` · ${v.color}` : ''}</span>
           <h3>${v.model} ${v.year}</h3>
           <p class="modal-pitch">${v.pitch}</p>
 
@@ -268,6 +272,7 @@ function renderCars(key) {
             <div><span>Énergie</span><b>${v.fuel}</b></div>
             <div><span>Boîte</span><b>${v.gearbox}</b></div>
             <div><span>Motorisation</span><b>${v.engine ?? v.power}</b></div>
+            ${v.color ? `<div><span>Couleur</span><b>${v.color}</b></div>` : ''}
             <div><span>Places</span><b>${v.seats}</b></div>
             <div><span>Garantie</span><b>${v.warranty}</b></div>
           </div>

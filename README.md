@@ -11,9 +11,9 @@ finitions, un simulateur de financement et un tunnel de demande en trois
 **Téléphone / WhatsApp :** +221 75 630 50 95
 **Marché :** Dakar et tout le Sénégal — prix en francs CFA (XOF)
 
-> **État du stock :** la Hyundai Grandeur HG 2016 est un véhicule réel, avec ses
-> photos et ses caractéristiques. Les huit autres entrées, les avis et l’adresse
-> restent des exemples de démonstration : à remplacer au fur et à mesure, ou à
+> **État du stock :** les deux Hyundai Grandeur HG 2016 (blanche et noire) sont
+> des véhicules réels, avec leurs photos et leurs caractéristiques. Les huit
+> autres entrées, les avis et l’adresse restent des exemples de démonstration : à remplacer au fur et à mesure, ou à
 > supprimer avant la mise en ligne publique (voir « Modifier le contenu »).
 > Le numéro de téléphone, lui, est bien celui de la marque.
 
