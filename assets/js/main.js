@@ -127,12 +127,43 @@ function placeholderMarkup(label = 'Photo à venir') {
     </div>`;
 }
 
-function mediaMarkup(v) {
-  if (!v.image) return placeholderMarkup();
+/* Visuel de couverture : la première photo de la galerie, sinon le gabarit. */
+function coverMarkup(v) {
+  const cover = v.images?.[0];
+  if (!cover) return placeholderMarkup();
   /* Si le fichier manque ou ne se charge pas, on retombe sur le gabarit : jamais d'image cassée. */
-  return `<img src="${v.image}" alt="${v.brand} ${v.model} ${v.year}" loading="lazy" decoding="async"
-            onerror="this.closest('.car-media,.modal-media').innerHTML = this.dataset.ph"
+  return `<img src="${cover.src}" alt="${cover.alt ?? `${v.brand} ${v.model} ${v.year}`}"
+            loading="lazy" decoding="async"
+            onerror="this.closest('.car-media').innerHTML = this.dataset.ph"
             data-ph="${placeholderMarkup('Visuel indisponible').replace(/"/g, '&quot;')}">`;
+}
+
+/* Galerie de la fiche : photo principale sur son propre flou, plus vignettes.
+   Les clichés fournis par le vendeur sont souvent en portrait ; un cadrage
+   « cover » les amputerait, d'où l'image affichée en entier au premier plan. */
+function galleryMarkup(v) {
+  const imgs = v.images ?? [];
+  if (!imgs.length) return `<div class="modal-media">${placeholderMarkup()}</div>`;
+
+  const thumbs = imgs.length > 1
+    ? `<div class="gal-thumbs" role="group" aria-label="Photos du véhicule">
+         ${imgs.map((im, i) => `
+           <button type="button" class="gal-thumb${i === 0 ? ' is-active' : ''}" data-shot="${i}"
+                   aria-label="Photo ${i + 1} sur ${imgs.length}" aria-pressed="${i === 0}">
+             <img src="${im.src}" alt="" loading="lazy" decoding="async">
+           </button>`).join('')}
+       </div>`
+    : '';
+
+  return `
+    <div class="gallery">
+      <div class="gal-main">
+        <img class="gal-bg" id="galBg" src="${imgs[0].src}" alt="" aria-hidden="true">
+        <img class="gal-photo" id="galPhoto" src="${imgs[0].src}" alt="${imgs[0].alt ?? ''}">
+        ${imgs.length > 1 ? `<span class="gal-count" id="galCount">1 / ${imgs.length}</span>` : ''}
+      </div>
+      ${thumbs}
+    </div>`;
 }
 
 function cardMarkup(v) {
@@ -141,7 +172,8 @@ function cardMarkup(v) {
       <div class="car-media">
         ${v.tag ? `<span class="car-tag">${v.tag}</span>` : ''}
         <span class="car-state">${v.state === 'neuf' ? 'Neuf' : 'Occasion'}</span>
-        ${mediaMarkup(v)}
+        ${v.images?.length > 1 ? `<span class="car-shots">${v.images.length} photos</span>` : ''}
+        ${coverMarkup(v)}
       </div>
       <div class="car-body">
         <span class="car-brand">${v.brand}</span>
@@ -150,7 +182,7 @@ function cardMarkup(v) {
           <li>${kmFormat(v.km)}</li>
           <li>${v.fuel}</li>
           <li>${v.gearbox}</li>
-          <li>${v.power}</li>
+          <li>${v.engine ?? v.power}</li>
         </ul>
         <div class="car-foot">
           <span class="car-price">
@@ -225,7 +257,7 @@ function renderCars(key) {
     modal.innerHTML = `
       <div class="modal-card">
         <button class="modal-close" type="button" aria-label="Fermer"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
-        <div class="modal-media">${mediaMarkup(v)}</div>
+        ${galleryMarkup(v)}
         <div class="modal-body">
           <span class="car-brand">${v.brand} · ${v.state === 'neuf' ? 'Véhicule neuf' : 'Occasion contrôlée'}</span>
           <h3>${v.model} ${v.year}</h3>
@@ -235,7 +267,7 @@ function renderCars(key) {
             <div><span>Kilométrage</span><b>${kmFormat(v.km)}</b></div>
             <div><span>Énergie</span><b>${v.fuel}</b></div>
             <div><span>Boîte</span><b>${v.gearbox}</b></div>
-            <div><span>Puissance</span><b>${v.power}</b></div>
+            <div><span>Motorisation</span><b>${v.engine ?? v.power}</b></div>
             <div><span>Places</span><b>${v.seats}</b></div>
             <div><span>Garantie</span><b>${v.warranty}</b></div>
           </div>
@@ -260,13 +292,40 @@ function renderCars(key) {
     document.body.classList.add('is-locked');
     $('.modal-close', modal).focus();
 
+    /* --- Navigation dans la galerie ------------------------------------- */
+    const shots = v.images ?? [];
+    let shot = 0;
+
+    const showShot = (i) => {
+      if (!shots.length) return;
+      shot = (i + shots.length) % shots.length;
+      const im = shots[shot];
+      $('#galPhoto', modal).src = im.src;
+      $('#galPhoto', modal).alt = im.alt ?? '';
+      $('#galBg', modal).src = im.src;
+      const count = $('#galCount', modal);
+      if (count) count.textContent = `${shot + 1} / ${shots.length}`;
+      $$('.gal-thumb', modal).forEach((t) => {
+        const on = +t.dataset.shot === shot;
+        t.classList.toggle('is-active', on);
+        t.setAttribute('aria-pressed', String(on));
+      });
+    };
+
     modal.addEventListener('click', (e) => {
-      if (e.target === modal || e.target.closest('.modal-close')) close();
+      if (e.target === modal || e.target.closest('.modal-close')) { close(); return; }
+      const thumb = e.target.closest('[data-shot]');
+      if (thumb) showShot(+thumb.dataset.shot);
     });
 
     /* Piège à focus : la tabulation reste dans la fiche tant qu'elle est ouverte. */
     modal.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { close(); return; }
+      if (shots.length > 1 && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+        showShot(shot + (e.key === 'ArrowRight' ? 1 : -1));
+        e.preventDefault();
+        return;
+      }
       if (e.key !== 'Tab') return;
       const focusables = $$('a[href], button, [tabindex]:not([tabindex="-1"])', modal);
       if (!focusables.length) return;

@@ -26,14 +26,43 @@ export function whatsappLink(message) {
 
 /* --------------------------------------------------------------------------
    PHOTOS DES VÉHICULES
-   `image: null` → la carte affiche le gabarit de marque (motif + monogramme),
-   jamais un trou. Dès qu'une photo est fournie, déposer le fichier dans
-   assets/img/ et renseigner le chemin, par exemple :
-       image: './assets/img/rav4-2024.webp'
-   Rien d'autre à toucher : carte, fiche et vignette de tête s'alimentent seuls.
+   `images: []` → la carte affiche le gabarit de marque (motif + monogramme),
+   jamais un trou. Dès que des photos sont fournies, les déposer dans
+   assets/img/ et les lister ici — la première sert de visuel de couverture :
+       images: [
+         { src: './assets/img/rav4-2024-avant.webp', alt: 'Face avant du RAV4' },
+         { src: './assets/img/rav4-2024-interieur.webp', alt: 'Intérieur cuir' },
+       ]
+   Rien d'autre à toucher : la carte prend la couverture, la fiche affiche la
+   galerie complète avec ses vignettes.
    -------------------------------------------------------------------------- */
 
 export const VEHICLES = [
+  {
+    id: 'grandeur-2016',
+    brand: 'Hyundai',
+    model: 'Grandeur HG',
+    year: 2016,
+    state: 'occasion',
+    type: 'berline',
+    price: 7500000,
+    km: 81000,
+    fuel: 'Essence',
+    gearbox: 'Automatique',
+    engine: '2.0 L',
+    seats: 5,
+    warranty: '12 mois Express',
+    tag: 'Nouvel arrivage',
+    images: [
+      { src: './assets/img/grandeur-2016-avant.webp', alt: 'Face avant de la Hyundai Grandeur 2016 blanche' },
+      { src: './assets/img/grandeur-2016-arriere.webp', alt: 'Face arrière de la Hyundai Grandeur 2016' },
+      { src: './assets/img/grandeur-2016-poste-conduite.webp', alt: 'Poste de conduite et volant multifonction' },
+      { src: './assets/img/grandeur-2016-sieges-avant.webp', alt: 'Sièges avant en cuir perforé' },
+      { src: './assets/img/grandeur-2016-sieges-arriere.webp', alt: 'Banquette arrière en cuir' },
+    ],
+    pitch: 'La grande routière coréenne : silence de roulement, sellerie cuir et équipement complet, pour le budget d’une compacte. Un intérieur de berline de direction, sans le ticket d’entrée qui va avec.',
+    features: ['Clé Let’s Go — démarrage sans clé', 'Sellerie cuir', 'Grand écran multimédia', 'Caméra de recul', 'Climatisation bizone', 'Jantes alliage'],
+  },
   {
     id: 'rav4-2024',
     brand: 'Toyota',
@@ -49,7 +78,7 @@ export const VEHICLES = [
     seats: 5,
     warranty: '24 mois constructeur',
     tag: 'Nouveauté',
-    image: null,
+    images: [],
     pitch: 'Le SUV hybride qui divise la consommation urbaine par deux, sans rien céder sur la garde au sol dakaroise.',
     features: ['Caméra 360°', 'Apple CarPlay / Android Auto', 'Sièges ventilés', 'Régulateur adaptatif'],
   },
@@ -68,7 +97,7 @@ export const VEHICLES = [
     seats: 5,
     warranty: '12 mois Express',
     tag: 'Première main',
-    image: null,
+    images: [],
     pitch: 'Un seul propriétaire, carnet d’entretien complet, contrôlé sur nos 120 points avant mise en ligne.',
     features: ['Toit panoramique', 'Hayon électrique', 'Aide au stationnement', 'Jantes 19"'],
   },
@@ -87,7 +116,7 @@ export const VEHICLES = [
     seats: 5,
     warranty: '12 mois Express',
     tag: 'Premium',
-    image: null,
+    images: [],
     pitch: 'La berline d’affaires par excellence : présence, confort de suspension et finition irréprochable.',
     features: ['Sellerie cuir', 'Écran MBUX 11,9"', 'Éclairage d’ambiance', 'Détection d’angles morts'],
   },
@@ -106,7 +135,7 @@ export const VEHICLES = [
     seats: 5,
     warranty: '24 mois constructeur',
     tag: 'Utilitaire',
-    image: null,
+    images: [],
     pitch: 'Le pick-up des chantiers et des pistes : 4x4 enclenchable, benne renforcée, fiabilité légendaire.',
     features: ['4x4 enclenchable', 'Blocage de différentiel', 'Attelage 3,5 t', 'Protection sous-caisse'],
   },
@@ -125,7 +154,7 @@ export const VEHICLES = [
     seats: 5,
     warranty: '12 mois Express',
     tag: 'Petit budget',
-    image: null,
+    images: [],
     pitch: 'Compacte, sobre et facile à garer : la citadine idéale pour circuler dans Dakar au quotidien.',
     features: ['Climatisation', 'Bluetooth', 'Caméra de recul', 'Consommation 5,2 l/100'],
   },
@@ -144,7 +173,7 @@ export const VEHICLES = [
     seats: 5,
     warranty: '12 mois Express',
     tag: 'Signature',
-    image: null,
+    images: [],
     pitch: 'Une allure qui ne passe pas inaperçue, un intérieur d’exception et un entretien suivi en concession.',
     features: ['Cuir Windsor', 'Toit ouvrant', 'Audio Meridian', 'Jantes 20"'],
   },
@@ -163,7 +192,7 @@ export const VEHICLES = [
     seats: 5,
     warranty: '24 mois constructeur',
     tag: 'Le plus demandé',
-    image: null,
+    images: [],
     pitch: 'La référence absolue du rapport fiabilité / consommation, avec un coût d’usage imbattable.',
     features: ['Toyota Safety Sense', 'Écran 10,5"', 'Démarrage sans clé', 'Consommation 4,5 l/100'],
   },
@@ -182,7 +211,7 @@ export const VEHICLES = [
     seats: 5,
     warranty: '12 mois Express',
     tag: 'Bon plan',
-    image: null,
+    images: [],
     pitch: 'Le SUV familial polyvalent : habitable, économique et parfaitement adapté aux routes régionales.',
     features: ['Caméra 360°', 'Sièges chauffants', 'Hayon mains libres', 'Jantes 18"'],
   },

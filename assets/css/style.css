@@ -413,8 +413,10 @@ p { margin: 0; }
   box-shadow: 0 26px 50px -28px rgba(0, 0, 0, .95);
 }
 
+/* 4/3 plutôt que 16/10 : les photos de véhicules sont prises au téléphone,
+   souvent en portrait — un cadrage trop panoramique les décapiterait. */
 .car-media {
-  position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--matte);
+  position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: var(--matte);
 }
 .car-media img {
   width: 100%; height: 100%; object-fit: cover;
@@ -887,8 +889,53 @@ textarea { resize: vertical; min-height: 110px; }
 .modal-close:hover { background: var(--yellow); color: var(--graphite); border-color: var(--yellow); }
 .modal-close svg { width: 16px; height: 16px; }
 
-.modal-media { position: relative; aspect-ratio: 16 / 8; background: var(--matte); overflow: hidden; }
+.modal-media { position: relative; aspect-ratio: 16 / 9; background: var(--matte); overflow: hidden; }
 .modal-media img { width: 100%; height: 100%; object-fit: cover; }
+
+/* --------------------------- Galerie de la fiche ------------------------- */
+.gallery { background: var(--graphite); border-bottom: 1px solid var(--line-soft); }
+
+.gal-main {
+  position: relative; aspect-ratio: 4 / 3; max-height: 56svh;
+  overflow: hidden; background: var(--matte);
+}
+/* Le fond est la photo elle-même, floutée : les bandes latérales des clichés
+   en portrait deviennent un décor au lieu d'un vide noir. */
+.gal-bg {
+  position: absolute; inset: -6%; width: 112%; height: 112%;
+  object-fit: cover; filter: blur(30px) brightness(.45) saturate(1.15);
+}
+.gal-photo { position: relative; width: 100%; height: 100%; object-fit: contain; }
+
+.gal-count {
+  position: absolute; right: 1rem; bottom: 1rem;
+  font-family: var(--caption); font-size: .66rem; letter-spacing: .16em;
+  background: rgba(8, 8, 9, .74); border: 1px solid var(--line);
+  padding: .32rem .7rem; border-radius: 999px; backdrop-filter: blur(6px);
+}
+
+.gal-thumbs {
+  display: flex; gap: .5rem; padding: .8rem; overflow-x: auto;
+  scrollbar-width: thin;
+}
+.gal-thumb {
+  flex: none; width: 92px; height: 64px; padding: 0; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 3px; background: var(--matte);
+  opacity: .5; transition: opacity .25s var(--ease), border-color .25s;
+}
+.gal-thumb:hover { opacity: .85; }
+.gal-thumb.is-active { opacity: 1; border-color: var(--yellow); }
+.gal-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Nombre de clichés annoncé sur la carte : incite à ouvrir la fiche. */
+.car-shots {
+  position: absolute; bottom: .85rem; right: .85rem; z-index: 2;
+  font-family: var(--caption); font-size: .6rem; font-weight: 600;
+  letter-spacing: .14em; text-transform: uppercase;
+  background: rgba(8, 8, 9, .78); border: 1px solid var(--line);
+  color: var(--pearl); padding: .3rem .65rem; border-radius: 2px;
+  backdrop-filter: blur(6px);
+}
 .modal-body { padding: clamp(1.4rem, 3vw, 2.2rem); }
 .modal-body h3 { font-size: clamp(1.5rem, 3.4vw, 2.1rem); }
 .modal-pitch { color: var(--muted); margin-top: .9rem; }

@@ -11,9 +11,11 @@ finitions, un simulateur de financement et un tunnel de demande en trois
 **Téléphone / WhatsApp :** +221 75 630 50 95
 **Marché :** Dakar et tout le Sénégal — prix en francs CFA (XOF)
 
-> Le stock, les avis et l’adresse sont des exemples de démonstration, à
-> remplacer par les données réelles de l’entreprise (voir « Modifier le
-> contenu »). Le numéro de téléphone, lui, est bien celui de la marque.
+> **État du stock :** la Hyundai Grandeur HG 2016 est un véhicule réel, avec ses
+> photos et ses caractéristiques. Les huit autres entrées, les avis et l’adresse
+> restent des exemples de démonstration : à remplacer au fur et à mesure, ou à
+> supprimer avant la mise en ligne publique (voir « Modifier le contenu »).
+> Le numéro de téléphone, lui, est bien celui de la marque.
 
 ## Lancer le site
 
@@ -81,29 +83,41 @@ coupe les animations.
 
 ## Ajouter les photos des véhicules
 
-C’est prévu pour se faire **une photo à la fois**, sans rien casser :
+C’est prévu pour se faire **un véhicule à la fois**, sans rien casser :
 
-1. Déposer le fichier dans `assets/img/` (WebP de préférence, format paysage
-   16/10, 1600 px de large suffisent).
-2. Dans `assets/js/data.js`, renseigner le champ `image` du véhicule :
+1. Déposer les fichiers dans `assets/img/` (WebP, 1400 px sur le grand côté).
+   Le portrait est accepté : la fiche affiche la photo entière sur un fond
+   flouté tiré d’elle-même, plutôt que de la rogner.
+2. Dans `assets/js/data.js`, lister les photos du véhicule. **La première sert
+   de couverture** sur la carte du catalogue — choisir la meilleure vue
+   extérieure :
 
 ```js
 {
-  id: 'rav4-2024',
+  id: 'grandeur-2016',
   …
-  image: './assets/img/rav4-2024.webp',
+  images: [
+    { src: './assets/img/grandeur-2016-avant.webp', alt: 'Face avant de la Hyundai Grandeur 2016 blanche' },
+    { src: './assets/img/grandeur-2016-arriere.webp', alt: 'Face arrière de la Hyundai Grandeur 2016' },
+  ],
 }
 ```
 
-Tant que `image` vaut `null`, la carte affiche le gabarit de marque (motif
+Le texte `alt` décrit la photo pour les moteurs de recherche et les lecteurs
+d’écran ; à défaut, la marque et le modèle sont utilisés.
+
+Tant que `images` est vide, la carte affiche le gabarit de marque (motif
 diagonal + monogramme + « Photo à venir ») : la page reste présentable, il n’y a
 jamais de trou. Si un fichier est renseigné mais introuvable, la carte retombe
 automatiquement sur ce même gabarit.
 
-Pour convertir un lot de photos :
+À partir de deux photos, la carte annonce leur nombre et la fiche affiche la
+galerie : vignettes cliquables, compteur, et navigation aux flèches ← →.
+
+Pour convertir un lot de photos (avec `cwebp`, paquet `webp`) :
 
 ```bash
-for f in *.jpg; do cwebp -q 82 "$f" -o "${f%.jpg}.webp"; done
+for f in *.jpg; do cwebp -q 82 -resize 1400 0 "$f" -o "${f%.jpg}.webp"; done
 ```
 
 ## Modifier le contenu
@@ -111,7 +125,9 @@ for f in *.jpg; do cwebp -q 82 "$f" -o "${f%.jpg}.webp"; done
 - **Véhicules** : tableau `VEHICLES` dans `assets/js/data.js`. Une entrée ajoutée
   apparaît dans la grille, les filtres et la fiche détaillée sans rien d’autre à
   toucher. `state` vaut `neuf` ou `occasion` ; `type` vaut `suv`, `berline`,
-  `pickup` ou `citadine` — ce sont les clés utilisées par les filtres.
+  `pickup` ou `citadine` — ce sont les clés utilisées par les filtres. La
+  motorisation s’écrit dans `engine` (cylindrée, ex. `'2.0 L'`) ou dans `power`
+  (puissance, ex. `'204 ch'`) : la fiche affiche l’un ou l’autre.
 - **Filtres** : tableau `FILTERS`, chaque puce porte son propre test.
 - **Finitions du configurateur** : tableau `FINISHES` (libellé, pastille CSS,
   couleur 3D, métal et rugosité).
