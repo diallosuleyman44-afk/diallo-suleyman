@@ -212,10 +212,18 @@ function renderCars(key) {
   const bar = $('#filters');
   if (!bar) return;
 
-  bar.innerHTML = FILTERS
+  /* Une puce qui ne renvoie rien est une impasse : on n'affiche que les
+     catégories réellement présentes en stock. Elles réapparaissent d'elles-mêmes
+     dès qu'un véhicule du type est ajouté dans data.js. */
+  const available = FILTERS.filter((f) => f.key === 'tous' || VEHICLES.some(f.test));
+
+  bar.innerHTML = available
     .map((f, i) => `<button type="button" class="chip${i === 0 ? ' is-active' : ''}" data-filter="${f.key}"
                       aria-pressed="${i === 0}">${f.label}</button>`)
     .join('');
+
+  /* Un seul type de véhicule au catalogue : le filtre n'apporterait rien. */
+  if (available.length < 3) bar.hidden = true;
 
   bar.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-filter]');
