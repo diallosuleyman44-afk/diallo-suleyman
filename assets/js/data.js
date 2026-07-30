@@ -1,155 +1,260 @@
-/* IMMO PLUS — Catalogue de biens (Dakar et Petite-Côte).
-   Les visuels sont générés via Higgsfield (modèle soul_location) et servis
-   depuis le CDN. Pour passer en images locales : voir assets/img/fetch-images.sh
-   puis remplacer CDN par './assets/img'. */
+/* ==========================================================================
+   EXPRESS AUTOMOBILE SÉNÉGAL — source unique de contenu.
+   Modifier ce fichier suffit : la grille, les filtres, la fiche véhicule,
+   le simulateur de financement et les liens WhatsApp s'y branchent seuls.
+   ========================================================================== */
 
-const CDN =
-  'https://d8j0ntlcm91z4.cloudfront.net/user_3H5fvobqtYumK8Ctvd5ZfFNWf0D';
-
-export const IMAGES = {
-  hero: `${CDN}/hf_20260729_113722_f563b9b3-bb2d-4693-9adb-019c5574e61c.png`,
-  penthouse: `${CDN}/hf_20260729_113725_425d3bdb-9ce0-4a2e-943b-4778d46a3259.png`,
-  filaos: `${CDN}/hf_20260729_113728_30b0767d-82a9-40fe-8e0b-6f9201d8be8b.png`,
-  plateau: `${CDN}/hf_20260729_113731_a7179f97-4ff4-4281-ac82-059d49164eb2.png`,
-  saly: `${CDN}/hf_20260729_141546_533946e9-b57d-49aa-8def-6484cec74b2b.png`,
-  cuisine: `${CDN}/hf_20260729_113742_535cb65f-71a3-42be-bae1-3f689eee6a35.png`,
-  marbre: `${CDN}/hf_20260729_113744_35b6b4c1-196f-4a9e-81a6-d4dba3f942f7.png`,
-  suite: `${CDN}/hf_20260729_113747_9bbb60de-3715-44a4-b663-1be3b839b497.png`,
+/* Coordonnées de la marque — reprises partout (liens tel:, wa.me, JSON-LD). */
+export const BRAND = {
+  name:      'Express Automobile Sénégal',
+  baseline:  'Confiance. Performance. Transparence.',
+  promise:   'Véhicules neufs et d’occasion sélectionnés avec exigence.',
+  phone:     '+221 75 630 50 95',
+  phoneRaw:  '+221756305095',
+  whatsapp:  '221756305095',
+  email:     'contact@expressauto.sn',
+  city:      'Dakar, Sénégal',
+  address:   'Route de Ngor, Almadies — Dakar',
+  hours:     'Lun – Sam · 9h00 – 19h00',
 };
 
-/* Prix en francs CFA (XOF). Parité fixe : 1 € = 655,957 FCFA. */
-export const PROPERTIES = [
+/* Ouvre WhatsApp avec un message déjà rédigé : moins de friction, plus de
+   conversations qui démarrent réellement. */
+export function whatsappLink(message) {
+  return `https://wa.me/${BRAND.whatsapp}?text=${encodeURIComponent(message)}`;
+}
+
+/* --------------------------------------------------------------------------
+   PHOTOS DES VÉHICULES
+   `image: null` → la carte affiche le gabarit de marque (motif + monogramme),
+   jamais un trou. Dès qu'une photo est fournie, déposer le fichier dans
+   assets/img/ et renseigner le chemin, par exemple :
+       image: './assets/img/rav4-2024.webp'
+   Rien d'autre à toucher : carte, fiche et vignette de tête s'alimentent seuls.
+   -------------------------------------------------------------------------- */
+
+export const VEHICLES = [
   {
-    id: 'oceane',
-    name: 'Villa Océane',
-    city: 'Les Almadies',
-    region: 'Dakar',
-    category: 'villa',
-    price: 850000000,
-    surface: 420,
-    rooms: 8,
-    beds: 6,
-    image: IMAGES.hero,
-    tag: 'Exclusivité',
-    highlight: 'Piscine à débordement · Vue Atlantique',
-    description:
-      'Architecture contemporaine face à l’océan, façade toute hauteur et bassin miroir ouvert sur le large. Groupe électrogène et forage indépendants.',
-  },
-  {
-    id: 'corniche',
-    name: 'Penthouse Corniche',
-    city: 'Fann Résidence',
-    region: 'Dakar',
-    category: 'penthouse',
-    price: 520000000,
-    surface: 265,
-    rooms: 6,
-    beds: 4,
-    image: IMAGES.penthouse,
+    id: 'rav4-2024',
+    brand: 'Toyota',
+    model: 'RAV4 Hybride',
+    year: 2024,
+    state: 'neuf',
+    type: 'suv',
+    price: 32500000,
+    km: 0,
+    fuel: 'Hybride essence',
+    gearbox: 'Automatique',
+    power: '222 ch',
+    seats: 5,
+    warranty: '24 mois constructeur',
     tag: 'Nouveauté',
-    highlight: 'Terrasse 90 m² · Vue Corniche Ouest',
-    description:
-      'Dernier étage entièrement repensé, baies panoramiques et réception ouverte sur la baie. Deux places de parking sécurisées.',
+    image: null,
+    pitch: 'Le SUV hybride qui divise la consommation urbaine par deux, sans rien céder sur la garde au sol dakaroise.',
+    features: ['Caméra 360°', 'Apple CarPlay / Android Auto', 'Sièges ventilés', 'Régulateur adaptatif'],
   },
   {
-    id: 'filaos',
-    name: 'Villa des Filaos',
-    city: 'Ngor',
-    region: 'Dakar',
-    category: 'villa',
-    price: 1200000000,
-    surface: 540,
-    rooms: 11,
-    beds: 7,
-    image: IMAGES.filaos,
+    id: 'tucson-2023',
+    brand: 'Hyundai',
+    model: 'Tucson',
+    year: 2023,
+    state: 'occasion',
+    type: 'suv',
+    price: 21900000,
+    km: 28400,
+    fuel: 'Essence',
+    gearbox: 'Automatique',
+    power: '180 ch',
+    seats: 5,
+    warranty: '12 mois Express',
+    tag: 'Première main',
+    image: null,
+    pitch: 'Un seul propriétaire, carnet d’entretien complet, contrôlé sur nos 120 points avant mise en ligne.',
+    features: ['Toit panoramique', 'Hayon électrique', 'Aide au stationnement', 'Jantes 19"'],
+  },
+  {
+    id: 'classe-c-2023',
+    brand: 'Mercedes-Benz',
+    model: 'Classe C 200',
+    year: 2023,
+    state: 'occasion',
+    type: 'berline',
+    price: 38700000,
+    km: 19200,
+    fuel: 'Essence',
+    gearbox: 'Automatique 9G',
+    power: '204 ch',
+    seats: 5,
+    warranty: '12 mois Express',
+    tag: 'Premium',
+    image: null,
+    pitch: 'La berline d’affaires par excellence : présence, confort de suspension et finition irréprochable.',
+    features: ['Sellerie cuir', 'Écran MBUX 11,9"', 'Éclairage d’ambiance', 'Détection d’angles morts'],
+  },
+  {
+    id: 'hilux-2024',
+    brand: 'Toyota',
+    model: 'Hilux Double Cabine',
+    year: 2024,
+    state: 'neuf',
+    type: 'pickup',
+    price: 29800000,
+    km: 0,
+    fuel: 'Diesel',
+    gearbox: 'Manuelle 6',
+    power: '204 ch',
+    seats: 5,
+    warranty: '24 mois constructeur',
+    tag: 'Utilitaire',
+    image: null,
+    pitch: 'Le pick-up des chantiers et des pistes : 4x4 enclenchable, benne renforcée, fiabilité légendaire.',
+    features: ['4x4 enclenchable', 'Blocage de différentiel', 'Attelage 3,5 t', 'Protection sous-caisse'],
+  },
+  {
+    id: 'picanto-2023',
+    brand: 'Kia',
+    model: 'Picanto',
+    year: 2023,
+    state: 'occasion',
+    type: 'citadine',
+    price: 8450000,
+    km: 34100,
+    fuel: 'Essence',
+    gearbox: 'Manuelle 5',
+    power: '84 ch',
+    seats: 5,
+    warranty: '12 mois Express',
+    tag: 'Petit budget',
+    image: null,
+    pitch: 'Compacte, sobre et facile à garer : la citadine idéale pour circuler dans Dakar au quotidien.',
+    features: ['Climatisation', 'Bluetooth', 'Caméra de recul', 'Consommation 5,2 l/100'],
+  },
+  {
+    id: 'evoque-2022',
+    brand: 'Range Rover',
+    model: 'Evoque',
+    year: 2022,
+    state: 'occasion',
+    type: 'suv',
+    price: 41200000,
+    km: 41800,
+    fuel: 'Diesel Mild-Hybrid',
+    gearbox: 'Automatique',
+    power: '204 ch',
+    seats: 5,
+    warranty: '12 mois Express',
     tag: 'Signature',
-    highlight: 'Pieds dans l’eau · Terrain de 4 000 m²',
-    description:
-      'Propriété de front de mer, pierre blanche et bois sombre, terrasses en cascade jusqu’à la crique privée. Titre foncier en règle.',
+    image: null,
+    pitch: 'Une allure qui ne passe pas inaperçue, un intérieur d’exception et un entretien suivi en concession.',
+    features: ['Cuir Windsor', 'Toit ouvrant', 'Audio Meridian', 'Jantes 20"'],
   },
   {
-    id: 'plateau',
-    name: 'Duplex du Plateau',
-    city: 'Plateau',
-    region: 'Dakar',
-    category: 'appartement',
-    price: 310000000,
-    surface: 210,
-    rooms: 5,
-    beds: 3,
-    image: IMAGES.plateau,
-    tag: 'Off-market',
-    highlight: 'Immeuble colonial rénové · Parquet d’origine',
-    description:
-      'Étage noble dans un immeuble de caractère restauré, hauteur sous plafond 3,60 m et réception en enfilade. À deux pas des institutions.',
+    id: 'corolla-2024',
+    brand: 'Toyota',
+    model: 'Corolla Hybride',
+    year: 2024,
+    state: 'neuf',
+    type: 'berline',
+    price: 24600000,
+    km: 0,
+    fuel: 'Hybride essence',
+    gearbox: 'Automatique e-CVT',
+    power: '140 ch',
+    seats: 5,
+    warranty: '24 mois constructeur',
+    tag: 'Le plus demandé',
+    image: null,
+    pitch: 'La référence absolue du rapport fiabilité / consommation, avec un coût d’usage imbattable.',
+    features: ['Toyota Safety Sense', 'Écran 10,5"', 'Démarrage sans clé', 'Consommation 4,5 l/100'],
   },
   {
-    id: 'saly',
-    name: 'Résidence Saly',
-    city: 'Saly Portudal',
-    region: 'Petite-Côte',
-    category: 'residence',
-    price: 380000000,
-    surface: 350,
-    rooms: 9,
-    beds: 6,
-    image: IMAGES.saly,
-    tag: 'Rendement locatif',
-    highlight: 'Bord de plage · Résidence sécurisée',
-    description:
-      'Villa balnéaire avec terrasses ombragées et piscine, dans un domaine gardienné. Forte demande en location saisonnière.',
+    id: 'qashqai-2023',
+    brand: 'Nissan',
+    model: 'Qashqai',
+    year: 2023,
+    state: 'occasion',
+    type: 'suv',
+    price: 19500000,
+    km: 31600,
+    fuel: 'Essence',
+    gearbox: 'Automatique',
+    power: '158 ch',
+    seats: 5,
+    warranty: '12 mois Express',
+    tag: 'Bon plan',
+    image: null,
+    pitch: 'Le SUV familial polyvalent : habitable, économique et parfaitement adapté aux routes régionales.',
+    features: ['Caméra 360°', 'Sièges chauffants', 'Hayon mains libres', 'Jantes 18"'],
   },
-  {
-    id: 'mermoz',
-    name: 'Villa Mermoz',
-    city: 'Mermoz',
-    region: 'Dakar',
-    category: 'villa',
-    price: 480000000,
-    surface: 310,
-    rooms: 7,
-    beds: 5,
-    image: IMAGES.cuisine,
-    tag: 'Rénové',
-    highlight: 'Cuisine signature · Jardin plein sud',
-    description:
-      'Maison de famille repensée par un architecte d’intérieur, matériaux nobles et volumes traversants. Quartier calme et central.',
-  },
-  {
-    id: 'ngor-suite',
-    name: 'Suite Ngor',
-    city: 'Ngor Almadies',
-    region: 'Dakar',
-    category: 'appartement',
-    price: 210000000,
-    surface: 190,
-    rooms: 4,
-    beds: 3,
-    image: IMAGES.suite,
-    tag: 'Vue océan',
-    highlight: 'Premier rang · Lever de soleil sur l’île de Ngor',
-    description:
-      'Appartement d’angle en front de mer, palette naturelle et lumière rasante du matin. Livré meublé sur demande.',
-  },
+];
+
+/* Puces de filtrage : chacune décrit son propre test — ajouter une puce dans
+   index.html suffit dès lors que la clé existe ici. */
+export const FILTERS = [
+  { key: 'tous',     label: 'Tout le stock', test: () => true },
+  { key: 'neuf',     label: 'Neufs',         test: (v) => v.state === 'neuf' },
+  { key: 'occasion', label: 'Occasions',     test: (v) => v.state === 'occasion' },
+  { key: 'suv',      label: 'SUV',           test: (v) => v.type === 'suv' },
+  { key: 'berline',  label: 'Berlines',      test: (v) => v.type === 'berline' },
+  { key: 'pickup',   label: 'Pick-up',       test: (v) => v.type === 'pickup' },
+  { key: 'citadine', label: 'Citadines',     test: (v) => v.type === 'citadine' },
+];
+
+/* Finitions du configurateur 3D — tirées des textures matières de la charte. */
+export const FINISHES = [
+  { key: 'yellow', label: 'Jaune Signature', swatch: '#FFC107', color: 0xffc107, metalness: 0.55, roughness: 0.26 },
+  { key: 'black',  label: 'Noir Gloss',      swatch: '#0D0D0D', color: 0x111114, metalness: 0.72, roughness: 0.12 },
+  { key: 'pearl',  label: 'Blanc Nacré',     swatch: '#FFFFFF', color: 0xf2f3f5, metalness: 0.45, roughness: 0.20 },
+  { key: 'iron',   label: 'Gris Iron',       swatch: '#A4A4A4', color: 0x8f9296, metalness: 0.88, roughness: 0.30 },
+  { key: 'gold',   label: 'Or Soft',         swatch: '#D4AF37', color: 0xd4af37, metalness: 0.92, roughness: 0.24 },
 ];
 
 export const TESTIMONIALS = [
   {
-    quote:
-      'Vendue en dix-sept jours, au prix demandé. La visite 3D a filtré les curieux : seuls des acquéreurs sérieux se sont déplacés.',
-    author: 'Aïssatou D.',
-    role: 'Vendeuse — Villa, Ngor',
+    name: 'Mamadou S.',
+    role: 'Entrepreneur — Dakar Plateau',
+    text: 'J’ai reçu le rapport d’inspection avant même de me déplacer. Tout était exact, au détail près. On signe sans mauvaise surprise.',
   },
   {
-    quote:
-      'Nous cherchions depuis un an depuis l’étranger. IMMO PLUS nous a présenté trois biens off-market en une semaine ; le deuxième était le bon.',
-    author: 'Moussa & Fatou S.',
-    role: 'Acquéreurs — Almadies',
+    name: 'Aïssatou D.',
+    role: 'Cadre bancaire — Almadies',
+    text: 'Accompagnement du premier message WhatsApp jusqu’à la carte grise. Je n’ai eu à courir nulle part, tout a été pris en charge.',
   },
   {
-    quote:
-      'Un interlocuteur unique, des chiffres clairs, aucune approximation. L’estimation initiale était à 2 % du prix final.',
-    author: 'Ibrahima F.',
-    role: 'Vendeur — Résidence, Saly',
+    name: 'Ibrahima F.',
+    role: 'Gérant de flotte — Thiès',
+    text: 'Trois pick-up commandés en six mois. Livraison tenue à chaque fois, et l’entretien suit. C’est devenu notre fournisseur unique.',
+  },
+  {
+    name: 'Fatou N.',
+    role: 'Médecin — Mermoz',
+    text: 'Le prix annoncé est le prix payé. Aucun frais surgi à la dernière minute : c’est rare, et c’est pour ça que je recommande.',
+  },
+];
+
+export const FAQ = [
+  {
+    q: 'Les véhicules d’occasion sont-ils garantis ?',
+    a: 'Oui. Chaque occasion sélectionnée par Express Automobile Sénégal repart avec une garantie Express de 12 mois sur les organes mécaniques principaux, en plus du rapport d’inspection en 120 points remis avant l’achat.',
+  },
+  {
+    q: 'Puis-je faire reprendre mon véhicule actuel ?',
+    a: 'Nous reprenons votre véhicule et déduisons sa valeur du prix du nouveau. L’estimation se fait en 24 h à partir des informations du formulaire, puis se confirme après une inspection sur place.',
+  },
+  {
+    q: 'Proposez-vous un financement ?',
+    a: 'Nous travaillons avec plusieurs partenaires bancaires et sociétés de leasing de la place. Le simulateur vous donne un ordre de grandeur immédiat ; le montage définitif dépend de l’organisme et de votre dossier.',
+  },
+  {
+    q: 'Livrez-vous en dehors de Dakar ?',
+    a: 'Oui, partout au Sénégal. La livraison est offerte sur Dakar et sa banlieue, puis facturée au forfait selon la distance pour les régions.',
+  },
+  {
+    q: 'Comment se passe le transfert de la carte grise ?',
+    a: 'Nous prenons en charge l’intégralité des démarches administratives : mutation, assurance et remise du dossier complet le jour de la livraison.',
+  },
+  {
+    q: 'Puis-je faire expertiser le véhicule par mon propre mécanicien ?',
+    a: 'C’est même encouragé. Nous n’avons rien à cacher : prenez rendez-vous et venez accompagné de la personne de votre choix.',
   },
 ];

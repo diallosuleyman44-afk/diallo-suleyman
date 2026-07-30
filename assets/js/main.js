@@ -1,456 +1,510 @@
 /* ==========================================================================
-   IMMO PLUS — interactions : préloader, révélations, filtres, fiche bien,
-   formulaire d’estimation en trois étapes, curseur et micro-animations.
+   EXPRESS AUTOMOBILE SÉNÉGAL — interface.
+   Préloader, navigation, catalogue filtrable, fiche véhicule, simulateur de
+   financement, formulaire en trois étapes, FAQ. Aucun framework, aucun build.
    ========================================================================== */
 
-import { PROPERTIES, TESTIMONIALS } from './data.js';
+import { BRAND, VEHICLES, FILTERS, FINISHES, TESTIMONIALS, FAQ, whatsappLink } from './data.js';
 
 const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/* Les prix dakarois se comptent en centaines de millions : la carte affiche
-   une forme courte lisible, la fiche détaillée le montant exact. */
-const nombre = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
-/* Les milliards gardent une décimale : 1,2 Md ne doit pas s’arrondir à 1 Md. */
-const nombreDecimal = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+/* Espace fine insécable : « 21 900 000 FCFA » ne se coupe jamais en fin de ligne. */
+const NBSP = ' ';
 
-const prixExact = (n) => `${nombre.format(n)} FCFA`;
+/* Montant exact, tel qu'il figure sur le devis. */
+const prixExact = (n) => `${Math.round(n).toLocaleString('fr-FR').replace(/\s/g, NBSP)}${NBSP}FCFA`;
 
-const prixCourt = (n) =>
-  n >= 1e9
-    ? `${nombreDecimal.format(n / 1e9)} Md FCFA`
-    : `${nombre.format(Math.round(n / 1e6))} M FCFA`;
+/* Forme courte pour les cartes : « 21,9 M FCFA ». */
+const prixCourt = (n) => {
+  if (n >= 1_000_000) {
+    const m = n / 1_000_000;
+    const txt = m >= 100 ? Math.round(m) : m.toFixed(1).replace('.0', '').replace('.', ',');
+    return `${txt}${NBSP}M${NBSP}FCFA`;
+  }
+  return prixExact(n);
+};
 
-/* ----------------------------- PRÉLOADER ----------------------------- */
+const kmFormat = (km) => (km === 0 ? 'Neuf · 0 km' : `${km.toLocaleString('fr-FR').replace(/\s/g, NBSP)}${NBSP}km`);
+
+/* ============================ PRÉLOADER ============================ */
 (function preloader() {
-  const loader = $('#loader');
-  const bar = $('#loaderBar');
-  if (!loader) return;
+  const el = $('#preloader');
+  const bar = $('#preBar');
+  if (!el) return;
 
-  let pct = 0;
+  let p = 0;
   const tick = setInterval(() => {
-    pct = Math.min(pct + Math.random() * 18, 100);
-    if (bar) bar.style.width = `${pct}%`;
-    if (pct >= 100) clearInterval(tick);
-  }, 130);
+    p = Math.min(96, p + 6 + Math.random() * 12);
+    if (bar) bar.style.width = `${p}%`;
+  }, 110);
 
   const finish = () => {
     clearInterval(tick);
     if (bar) bar.style.width = '100%';
     setTimeout(() => {
-      loader.classList.add('is-done');
-      document.body.classList.add('is-loaded');
-      startHeroTitle();
-    }, REDUCED ? 0 : 420);
+      el.classList.add('is-done');
+      setTimeout(() => el.remove(), 800);
+    }, 260);
   };
 
-  if (document.readyState === 'complete') setTimeout(finish, 500);
-  else window.addEventListener('load', () => setTimeout(finish, 500));
-  // Filet de sécurité : jamais bloqué par une ressource lente.
-  setTimeout(finish, 4200);
+  /* Filet de sécurité : si une police ou la 3D traîne, la page s'ouvre quand même. */
+  window.addEventListener('load', finish);
+  setTimeout(finish, 3200);
 })();
 
-/* Les mots du titre montent l’un après l’autre, une fois le voile levé. */
-function startHeroTitle() {
-  $$('.hero__title .w').forEach((w, i) => {
-    w.style.animationDelay = `${i * 65}ms`;
-    w.style.animationPlayState = 'running';
-  });
-}
-
-/* --------------------------- NAV + MENU MOBILE --------------------------- */
-(function navigation() {
-  const nav = $('#nav');
-  const burger = $('#burger');
-  const menu = $('#mobileMenu');
-
-  const onScroll = () => nav?.classList.toggle('is-stuck', window.scrollY > 40);
-  onScroll();
+/* ============================ EN-TÊTE ============================ */
+(function header() {
+  const header = $('#header');
+  const onScroll = () => header?.classList.toggle('is-stuck', window.scrollY > 40);
   window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
 
-  const closeMenu = () => {
-    if (!menu || menu.hidden) return;
-    menu.classList.remove('is-open');
-    burger?.setAttribute('aria-expanded', 'false');
-    burger?.setAttribute('aria-label', 'Ouvrir le menu');
-    document.body.classList.remove('is-locked');
-    setTimeout(() => { menu.hidden = true; }, 380);
+  const burger = $('#burger');
+  const drawer = $('#drawer');
+  if (!burger || !drawer) return;
+
+  const setOpen = (open) => {
+    drawer.hidden = !open;
+    burger.setAttribute('aria-expanded', String(open));
+    burger.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir le menu');
+    document.body.classList.toggle('is-locked', open);
   };
 
-  burger?.addEventListener('click', () => {
-    if (!menu) return;
-    const open = burger.getAttribute('aria-expanded') === 'true';
-    if (open) return closeMenu();
-    menu.hidden = false;
-    requestAnimationFrame(() => menu.classList.add('is-open'));
-    burger.setAttribute('aria-expanded', 'true');
-    burger.setAttribute('aria-label', 'Fermer le menu');
-    document.body.classList.add('is-locked');
+  burger.addEventListener('click', () => setOpen(drawer.hidden));
+  $$('a', drawer).forEach((a) => a.addEventListener('click', () => setOpen(false)));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !drawer.hidden) setOpen(false);
   });
-
-  $$('#mobileMenu a').forEach((a) => a.addEventListener('click', closeMenu));
-  document.addEventListener('keydown', (e) => e.key === 'Escape' && closeMenu());
 })();
 
-/* ------------------------ PROGRESSION DE LECTURE ------------------------ */
-(function scrollProgress() {
-  const el = $('#scrollProgress');
-  if (!el) return;
-  const update = () => {
-    const h = document.documentElement.scrollHeight - window.innerHeight;
-    el.style.width = `${h > 0 ? (window.scrollY / h) * 100 : 0}%`;
-  };
-  update();
-  window.addEventListener('scroll', update, { passive: true });
-  window.addEventListener('resize', update);
-})();
-
-/* ---------------------------- RÉVÉLATIONS ---------------------------- */
-const revealer = new IntersectionObserver((entries) => {
-  entries.forEach((entry, i) => {
-    if (!entry.isIntersecting) return;
-    setTimeout(() => entry.target.classList.add('is-in'), REDUCED ? 0 : i * 70);
-    revealer.unobserve(entry.target);
-  });
-}, { threshold: 0.12, rootMargin: '0px 0px -60px' });
-
-const observeReveals = (root = document) =>
-  $$('.reveal', root).forEach((el) => revealer.observe(el));
-observeReveals();
-
-/* ----------------------- COMPTEURS DES CHIFFRES ----------------------- */
-const counters = new IntersectionObserver((entries) => {
-  entries.forEach((entry) => {
-    if (!entry.isIntersecting) return;
-    const el = entry.target;
-    const target = parseFloat(el.dataset.count);
-    const suffix = el.dataset.suffix || '';
-    const dur = 1500;
-    const t0 = performance.now();
-
-    const step = (now) => {
-      const p = Math.min((now - t0) / dur, 1);
-      const eased = 1 - Math.pow(1 - p, 3);
-      el.textContent = Math.round(target * eased) + suffix;
-      if (p < 1) requestAnimationFrame(step);
-      else el.textContent = target + suffix;
-    };
-    if (REDUCED) el.textContent = target + suffix;
-    else requestAnimationFrame(step);
-    counters.unobserve(el);
-  });
-}, { threshold: 0.5 });
-$$('[data-count]').forEach((el) => counters.observe(el));
-
-/* ------------------------ SECTION ACTIVE EN NAV ------------------------ */
-(function currentSection() {
-  const links = $$('.nav__links a');
-  const map = new Map(
-    links.map((a) => [a.getAttribute('href').slice(1), a]).filter(([id]) => document.getElementById(id))
-  );
-  if (!map.size) return;
-
-  const spy = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      const link = map.get(entry.target.id);
-      if (!link) return;
-      if (entry.isIntersecting) {
-        links.forEach((a) => a.classList.remove('is-current'));
-        link.classList.add('is-current');
-      }
+/* ============================ RÉVÉLATIONS ============================ */
+(function reveals() {
+  const items = $$('.reveal');
+  if (REDUCED || !('IntersectionObserver' in window)) {
+    items.forEach((el) => el.classList.add('is-in'));
+    return;
+  }
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      e.target.classList.add('is-in');
+      io.unobserve(e.target);
     });
-  }, { threshold: 0.35, rootMargin: '-20% 0px -55%' });
-
-  map.forEach((_, id) => spy.observe(document.getElementById(id)));
+  }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
+  items.forEach((el) => io.observe(el));
 })();
 
-/* ----------------------------- CATALOGUE ----------------------------- */
-(function catalogue() {
-  const grid = $('#propertyGrid');
-  if (!grid) return;
+/* ============================ NAVIGATION ACTIVE ============================ */
+(function scrollSpy() {
+  const links = $$('.nav a');
+  const sections = links
+    .map((a) => document.querySelector(a.getAttribute('href')))
+    .filter(Boolean);
+  if (!sections.length || !('IntersectionObserver' in window)) return;
 
-  grid.innerHTML = PROPERTIES.map((p, i) => `
-    <button class="card reveal" data-cat="${p.category}" data-id="${p.id}"
-            style="transition-delay:${Math.min(i, 5) * 60}ms" data-magnetic-off>
-      <span class="card__media">
-        <img class="card__img" src="${p.image}" alt="${p.name} — ${p.city}"
-             loading="${i < 3 ? 'eager' : 'lazy'}" decoding="async">
-        <span class="card__tag">${p.tag}</span>
-        <span class="card__price">${prixCourt(p.price)}</span>
-      </span>
-      <span class="card__body">
-        <span class="card__name">${p.name}</span>
-        <span class="card__loc">${p.city} · ${p.region}</span>
-        <span class="card__hl">${p.highlight}</span>
-        <span class="card__specs">
-          <span><strong>${p.surface}</strong> m²</span>
-          <span><strong>${p.rooms}</strong> pièces</span>
-          <span><strong>${p.beds}</strong> chambres</span>
-        </span>
-        <span class="card__link">Voir le bien</span>
-      </span>
-    </button>
-  `).join('');
-
-  observeReveals(grid);
-  tiltCards(grid);
-
-  /* Les visuels viennent d’un CDN : une carte reste présentable s’il tombe. */
-  $$('.card__img', grid).forEach((img) =>
-    img.addEventListener('error', () => img.closest('.card__media')?.classList.add('is-fallback')));
-
-  /* Filtres par typologie */
-  $$('.chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      const filter = chip.dataset.filter;
-      $$('.chip').forEach((c) => {
-        const on = c === chip;
-        c.classList.toggle('is-active', on);
-        c.setAttribute('aria-selected', String(on));
-      });
-      $$('.card', grid).forEach((card) => {
-        card.classList.toggle('is-hidden', filter !== 'all' && card.dataset.cat !== filter);
-      });
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      links.forEach((a) => a.classList.toggle('is-current', a.getAttribute('href') === `#${e.target.id}`));
     });
-  });
+  }, { rootMargin: '-45% 0px -50% 0px' });
 
-  /* Ouverture de la fiche */
-  grid.addEventListener('click', (e) => {
-    const card = e.target.closest('.card');
-    if (card) openModal(card.dataset.id);
-  });
+  sections.forEach((s) => io.observe(s));
 })();
 
-/* Léger basculement 3D des cartes au survol. */
-function tiltCards(root) {
-  if (REDUCED || window.matchMedia('(hover: none)').matches) return;
-  $$('.card', root).forEach((card) => {
-    card.addEventListener('pointermove', (e) => {
-      const r = card.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width - 0.5;
-      const y = (e.clientY - r.top) / r.height - 0.5;
-      card.style.transform =
-        `perspective(1100px) rotateX(${-y * 4}deg) rotateY(${x * 5}deg) translateY(-6px)`;
-    });
-    card.addEventListener('pointerleave', () => { card.style.transform = ''; });
-  });
+/* ============================ CATALOGUE ============================ */
+const carGrid = $('#carGrid');
+
+/* Gabarit de marque affiché tant qu'aucune photo n'est fournie pour ce véhicule. */
+function placeholderMarkup(label = 'Photo à venir') {
+  return `
+    <div class="car-ph">
+      <svg viewBox="0 0 100 100" fill="#ffc107" aria-hidden="true"><use href="#i-mark"/></svg>
+      <span>${label}</span>
+    </div>`;
 }
 
-/* ------------------------------ TÉMOIGNAGES ------------------------------ */
-(function testimonials() {
+function mediaMarkup(v) {
+  if (!v.image) return placeholderMarkup();
+  /* Si le fichier manque ou ne se charge pas, on retombe sur le gabarit : jamais d'image cassée. */
+  return `<img src="${v.image}" alt="${v.brand} ${v.model} ${v.year}" loading="lazy" decoding="async"
+            onerror="this.closest('.car-media,.modal-media').innerHTML = this.dataset.ph"
+            data-ph="${placeholderMarkup('Visuel indisponible').replace(/"/g, '&quot;')}">`;
+}
+
+function cardMarkup(v) {
+  return `
+    <article class="car-card" data-id="${v.id}">
+      <div class="car-media">
+        ${v.tag ? `<span class="car-tag">${v.tag}</span>` : ''}
+        <span class="car-state">${v.state === 'neuf' ? 'Neuf' : 'Occasion'}</span>
+        ${mediaMarkup(v)}
+      </div>
+      <div class="car-body">
+        <span class="car-brand">${v.brand}</span>
+        <h3>${v.model} <span style="color:var(--muted-2);font-weight:400">${v.year}</span></h3>
+        <ul class="car-specs">
+          <li>${kmFormat(v.km)}</li>
+          <li>${v.fuel}</li>
+          <li>${v.gearbox}</li>
+          <li>${v.power}</li>
+        </ul>
+        <div class="car-foot">
+          <span class="car-price">
+            <b>${prixCourt(v.price)}</b>
+            <span>${v.warranty}</span>
+          </span>
+          <button type="button" class="btn btn-dark btn-sm" data-open="${v.id}">Détails</button>
+        </div>
+      </div>
+    </article>`;
+}
+
+function renderCars(key) {
+  if (!carGrid) return;
+  const filter = FILTERS.find((f) => f.key === key) ?? FILTERS[0];
+  const list = VEHICLES.filter(filter.test);
+
+  carGrid.innerHTML = list.length
+    ? list.map(cardMarkup).join('')
+    : `<p class="empty-state">Aucun véhicule ne correspond à ce filtre pour l’instant.
+         <a class="yellow" href="${whatsappLink('Bonjour Express Automobile, je recherche un véhicule qui n’est pas dans votre stock en ligne.')}"
+            target="_blank" rel="noopener">Dites-nous ce que vous cherchez</a>, nous le trouvons pour vous.</p>`;
+}
+
+(function filters() {
+  const bar = $('#filters');
+  if (!bar) return;
+
+  bar.innerHTML = FILTERS
+    .map((f, i) => `<button type="button" class="chip${i === 0 ? ' is-active' : ''}" data-filter="${f.key}"
+                      aria-pressed="${i === 0}">${f.label}</button>`)
+    .join('');
+
+  bar.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-filter]');
+    if (!btn) return;
+    $$('.chip', bar).forEach((c) => {
+      const on = c === btn;
+      c.classList.toggle('is-active', on);
+      c.setAttribute('aria-pressed', String(on));
+    });
+    renderCars(btn.dataset.filter);
+  });
+
+  renderCars('tous');
+})();
+
+/* ============================ FICHE VÉHICULE ============================ */
+(function vehicleModal() {
+  let modal = null;
+  let lastFocus = null;
+
+  const close = () => {
+    modal?.remove();
+    modal = null;
+    document.body.classList.remove('is-locked');
+    lastFocus?.focus();
+  };
+
+  const open = (id) => {
+    const v = VEHICLES.find((x) => x.id === id);
+    if (!v) return;
+    lastFocus = document.activeElement;
+
+    const msg = `Bonjour Express Automobile, je suis intéressé(e) par la ${v.brand} ${v.model} ${v.year} affichée à ${prixExact(v.price)}. Est-elle toujours disponible ?`;
+
+    modal = document.createElement('div');
+    modal.className = 'modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', `${v.brand} ${v.model} ${v.year}`);
+    modal.innerHTML = `
+      <div class="modal-card">
+        <button class="modal-close" type="button" aria-label="Fermer"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+        <div class="modal-media">${mediaMarkup(v)}</div>
+        <div class="modal-body">
+          <span class="car-brand">${v.brand} · ${v.state === 'neuf' ? 'Véhicule neuf' : 'Occasion contrôlée'}</span>
+          <h3>${v.model} ${v.year}</h3>
+          <p class="modal-pitch">${v.pitch}</p>
+
+          <div class="spec-grid">
+            <div><span>Kilométrage</span><b>${kmFormat(v.km)}</b></div>
+            <div><span>Énergie</span><b>${v.fuel}</b></div>
+            <div><span>Boîte</span><b>${v.gearbox}</b></div>
+            <div><span>Puissance</span><b>${v.power}</b></div>
+            <div><span>Places</span><b>${v.seats}</b></div>
+            <div><span>Garantie</span><b>${v.warranty}</b></div>
+          </div>
+
+          <ul class="feature-list">
+            ${v.features.map((f) => `<li><svg aria-hidden="true"><use href="#i-check"/></svg><span>${f}</span></li>`).join('')}
+          </ul>
+
+          <div class="modal-foot">
+            <span class="price"><b>${prixExact(v.price)}</b><span>Prix ferme, hors immatriculation</span></span>
+            <span class="modal-actions">
+              <a class="btn btn-primary" href="${whatsappLink(msg)}" target="_blank" rel="noopener">
+                <svg aria-hidden="true"><use href="#i-whatsapp"/></svg> Réserver un essai
+              </a>
+              <a class="btn btn-ghost" href="tel:${BRAND.phoneRaw}">Appeler</a>
+            </span>
+          </div>
+        </div>
+      </div>`;
+
+    document.body.append(modal);
+    document.body.classList.add('is-locked');
+    $('.modal-close', modal).focus();
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal || e.target.closest('.modal-close')) close();
+    });
+
+    /* Piège à focus : la tabulation reste dans la fiche tant qu'elle est ouverte. */
+    modal.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { close(); return; }
+      if (e.key !== 'Tab') return;
+      const focusables = $$('a[href], button, [tabindex]:not([tabindex="-1"])', modal);
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+  };
+
+  carGrid?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-open]');
+    if (btn) open(btn.dataset.open);
+  });
+})();
+
+/* ============================ PASTILLES DU CONFIGURATEUR ============================
+   Le rendu 3D est piloté par scene3d.js ; ici on ne fait que produire les
+   boutons — ainsi la charte des finitions reste définie dans data.js.        */
+(function swatches() {
+  const box = $('#swatches');
+  if (!box) return;
+
+  box.innerHTML = FINISHES
+    .map((f, i) => `<button type="button" class="swatch${i === 0 ? ' is-active' : ''}"
+                      style="--sw:${f.swatch}" data-finish="${f.key}"
+                      title="${f.label}" aria-label="${f.label}" aria-pressed="${i === 0}"></button>`)
+    .join('');
+
+  /* Le lien WhatsApp reprend la configuration affichée au moment du clic. */
+  const cta = $('#configWhatsapp');
+  cta?.addEventListener('click', () => {
+    const finish = $('#finishName')?.textContent?.trim() ?? '';
+    const wheels = $('[data-wheels].is-active')?.textContent?.trim() ?? '';
+    cta.href = whatsappLink(
+      `Bonjour Express Automobile, j’ai configuré un véhicule sur votre site : peinture ${finish}, jantes ${wheels}. Quels modèles proposez-vous dans cette configuration ?`,
+    );
+  });
+})();
+
+/* ============================ SIMULATEUR DE FINANCEMENT ============================ */
+(function simulator() {
+  const price  = $('#simPrice');
+  const down   = $('#simDown');
+  const months = $('#simMonths');
+  const rate   = $('#simRate');
+  if (!price || !down || !months || !rate) return;
+
+  const cta = $('#financeWhatsapp');
+
+  const update = () => {
+    const p = +price.value;
+    const downPct = +down.value;
+    const n = +months.value;
+    const annual = +rate.value;
+
+    const downAmount = Math.round(p * downPct / 100);
+    const financed = p - downAmount;
+    const r = annual / 100 / 12;
+
+    /* Mensualités constantes ; le cas taux zéro doit être traité à part, la
+       formule d'annuité divisant par zéro. */
+    const monthly = r === 0 ? financed / n : (financed * r) / (1 - (1 + r) ** -n);
+    const cost = monthly * n - financed;
+
+    $('#outPrice').textContent   = prixExact(p);
+    $('#outDown').textContent    = `${prixCourt(downAmount)} · ${downPct}${NBSP}%`;
+    $('#outMonths').textContent  = `${n} mois`;
+    $('#outRate').textContent    = `${annual.toString().replace('.', ',')}${NBSP}%`;
+
+    $('#outMonthly').innerHTML   = `${prixExact(monthly)} <small>/ mois</small>`;
+    $('#outDownAmount').textContent = prixExact(downAmount);
+    $('#outFinanced').textContent   = prixExact(financed);
+    $('#outCost').textContent       = prixExact(cost);
+
+    if (cta) {
+      cta.dataset.msg =
+        `Bonjour Express Automobile, j’ai simulé un financement sur votre site : véhicule à ${prixExact(p)}, ` +
+        `apport ${prixExact(downAmount)} (${downPct} %), sur ${n} mois — soit environ ${prixExact(monthly)} par mois. ` +
+        `Pouvez-vous m’aider à monter le dossier ?`;
+    }
+  };
+
+  [price, down, months, rate].forEach((el) => el.addEventListener('input', update));
+  cta?.addEventListener('click', () => { cta.href = whatsappLink(cta.dataset.msg ?? ''); });
+  update();
+})();
+
+/* ============================ TÉMOIGNAGES ============================ */
+(function quotes() {
   const box = $('#quotes');
   if (!box) return;
+
+  const stars = Array.from({ length: 5 })
+    .map(() => '<svg aria-hidden="true"><use href="#i-star"/></svg>').join('');
+
   box.innerHTML = TESTIMONIALS.map((t) => `
-    <figure class="quote reveal">
-      <div class="quote__stars" aria-label="Note : 5 sur 5">★★★★★</div>
-      <div class="quote__mark" aria-hidden="true">“</div>
-      <blockquote class="quote__text">${t.quote}</blockquote>
+    <figure class="quote">
+      <div class="stars" role="img" aria-label="5 étoiles sur 5">${stars}</div>
+      <blockquote><p>« ${t.text} »</p></blockquote>
       <figcaption>
-        <p class="quote__author">${t.author}</p>
-        <p class="quote__role">${t.role}</p>
+        <span class="av" aria-hidden="true">${t.name.charAt(0)}</span>
+        <span><b>${t.name}</b><span>${t.role}</span></span>
       </figcaption>
-    </figure>
-  `).join('');
-  observeReveals(box);
+    </figure>`).join('');
 })();
 
-/* -------------------------------- MODALE -------------------------------- */
-let lastFocused = null;
+/* ============================ FAQ ============================ */
+(function faq() {
+  const box = $('#faqList');
+  if (!box) return;
 
-function openModal(id) {
-  const p = PROPERTIES.find((x) => x.id === id);
-  const modal = $('#modal');
-  if (!p || !modal) return;
+  box.innerHTML = FAQ.map((item) => `
+    <details>
+      <summary>${item.q}<i aria-hidden="true"></i></summary>
+      <p>${item.a}</p>
+    </details>`).join('');
 
-  lastFocused = document.activeElement;
-  $('#modalImg').src = p.image;
-  $('#modalImg').alt = `${p.name} — ${p.city}`;
-  $('#modalTag').textContent = p.tag;
-  $('#modalTitle').textContent = p.name;
-  $('#modalLoc').textContent = `${p.city} · ${p.region}`;
-  $('#modalDesc').textContent = p.description;
-  $('#modalPrice').textContent = prixExact(p.price);
-  $('#modalSpecs').innerHTML = `
-    <li><strong>${p.surface}</strong> m² habitables</li>
-    <li><strong>${p.rooms}</strong> pièces</li>
-    <li><strong>${p.beds}</strong> chambres</li>`;
+  /* Accordéon : une seule réponse ouverte à la fois. */
+  $$('details', box).forEach((d) => {
+    d.addEventListener('toggle', () => {
+      if (!d.open) return;
+      $$('details', box).forEach((other) => { if (other !== d) other.open = false; });
+    });
+  });
+})();
 
-  modal.hidden = false;
-  document.body.classList.add('is-locked');
-  $('.modal__x', modal)?.focus();
-}
-
-function closeModal() {
-  const modal = $('#modal');
-  if (!modal || modal.hidden) return;
-  modal.hidden = true;
-  document.body.classList.remove('is-locked');
-  lastFocused?.focus();
-}
-
-$$('#modal [data-close]').forEach((el) => el.addEventListener('click', closeModal));
-document.addEventListener('keydown', (e) => e.key === 'Escape' && closeModal());
-
-/* Piège à focus tant que la fiche est ouverte. */
-$('#modal')?.addEventListener('keydown', (e) => {
-  if (e.key !== 'Tab') return;
-  const f = $$('a[href], button:not([disabled])', $('.modal__panel'));
-  if (!f.length) return;
-  const first = f[0], last = f[f.length - 1];
-  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-});
-
-/* -------------------- FORMULAIRE D’ESTIMATION (3 ÉTAPES) -------------------- */
-(function estimateForm() {
-  const form = $('#estimateForm');
+/* ============================ FORMULAIRE EN TROIS ÉTAPES ============================ */
+(function leadForm() {
+  const form = $('#leadForm');
   if (!form) return;
 
-  const steps = $$('.fstep', form);
-  const bar = $('#formBar');
-  let current = 1;
+  const panels = $$('.step-panel', form);
+  const donePanel = $('[data-step="done"]', form);
+  const bars = $$('.progress i', form);
+  const state = { type: '', vehicleState: '' };
 
-  const show = (n) => {
-    current = n;
-    steps.forEach((s) => s.classList.toggle('is-active', Number(s.dataset.step) === n));
-    if (bar) bar.style.width = `${Math.min(n, 3) / 3 * 100}%`;
-    const y = form.getBoundingClientRect().top + window.scrollY - 110;
-    if (window.innerWidth < 1080) window.scrollTo({ top: y, behavior: REDUCED ? 'auto' : 'smooth' });
+  const show = (step) => {
+    panels.forEach((p) => { p.hidden = p.dataset.step !== String(step); });
+    donePanel.hidden = step !== 'done';
+    bars.forEach((b, i) => b.classList.toggle('is-done', step === 'done' || i < step));
+    if (step !== 'done') $('.step-title', $(`[data-step="${step}"]`, form))?.focus?.();
   };
 
-  const fieldError = (input, msg) => {
-    const wrap = input.closest('.field') || input.closest('.radios')?.parentElement;
-    input.setAttribute('aria-invalid', 'true');
-    if (!wrap) return;
-    wrap.classList.add('has-error');
-    if (!$('.err', wrap)) {
-      const p = document.createElement('span');
-      p.className = 'err';
-      p.textContent = msg;
-      wrap.appendChild(p);
-    }
+  const fail = (step, message) => {
+    const box = $(`[data-error="${step}"]`, form);
+    if (!box) return;
+    box.textContent = message;
+    box.hidden = false;
   };
+  const clear = (step) => { const b = $(`[data-error="${step}"]`, form); if (b) b.hidden = true; };
 
-  const clearErrors = (step) => {
-    $$('.has-error', step).forEach((w) => {
-      w.classList.remove('has-error');
-      $('.err', w)?.remove();
+  /* --- Boutons de choix (type et état) ---------------------------------- */
+  const wirePicker = (id, key) => {
+    const box = $(`#${id}`, form);
+    box?.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-value]');
+      if (!btn) return;
+      $$('button', box).forEach((b) => b.classList.toggle('is-active', b === btn));
+      state[key] = btn.dataset.value;
+      clear(1);
     });
-    $$('[aria-invalid]', step).forEach((i) => i.removeAttribute('aria-invalid'));
   };
+  wirePicker('pickType', 'type');
+  wirePicker('pickState', 'vehicleState');
 
-  const validate = (n) => {
-    const step = steps.find((s) => Number(s.dataset.step) === n);
-    clearErrors(step);
-    let ok = true;
-
-    if (n === 1 && !$('input[name="type"]:checked', step)) {
-      const first = $('input[name="type"]', step);
-      first.focus();
-      ok = false;
+  /* --- Validation par étape --------------------------------------------- */
+  const validate = (step) => {
+    if (step === 1) {
+      if (!state.type) { fail(1, 'Choisissez un type de véhicule pour continuer.'); return false; }
+      if (!state.vehicleState) { fail(1, 'Indiquez si vous cherchez un véhicule neuf ou d’occasion.'); return false; }
+      return true;
     }
+    if (step === 3) {
+      const name = $('#name').value.trim();
+      const phone = $('#phone').value.trim();
+      const email = $('#email').value.trim();
 
-    $$('input[required]', step).forEach((input) => {
-      if (input.type === 'radio') return;
-      const value = input.value.trim();
-      if (input.type === 'checkbox' ? !input.checked : !value) {
-        fieldError(input, 'Ce champ est nécessaire.');
-        ok = false;
-      } else if (input.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) {
-        fieldError(input, 'Adresse e-mail invalide.');
-        ok = false;
-      } else if (input.type === 'tel' && value.replace(/\D/g, '').length < 9) {
-        fieldError(input, 'Numéro de téléphone incomplet.');
-        ok = false;
-      }
-    });
-
-    if (!ok) $('.has-error input, [aria-invalid]', step)?.focus();
-    return ok;
+      if (name.length < 2) { fail(3, 'Merci d’indiquer votre nom.'); return false; }
+      /* Au Sénégal, un numéro mobile compte 9 chiffres — on tolère l'indicatif. */
+      if (phone.replace(/\D/g, '').length < 9) { fail(3, 'Merci d’indiquer un numéro de téléphone joignable.'); return false; }
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { fail(3, 'Cette adresse e-mail semble incomplète.'); return false; }
+      return true;
+    }
+    return true;
   };
 
-  $$('[data-next]', form).forEach((b) =>
-    b.addEventListener('click', () => validate(current) && show(current + 1)));
-  $$('[data-prev]', form).forEach((b) =>
-    b.addEventListener('click', () => show(current - 1)));
+  $$('[data-next]', form).forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const step = +btn.dataset.next;
+      if (!validate(step)) return;
+      clear(step);
+      show(step + 1);
+    });
+  });
 
+  $$('[data-prev]', form).forEach((btn) => {
+    btn.addEventListener('click', () => show(+btn.dataset.prev - 1));
+  });
+
+  /* --- Envoi -------------------------------------------------------------
+     Aucun back-office n'est branché : la demande est récapitulée puis reprise
+     sur WhatsApp, seul canal réellement actif pour la marque aujourd'hui.
+     Pour brancher un serveur, poser un fetch ici avant l'appel à show('done'). */
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     if (!validate(3)) return;
-    const data = new FormData(form);
-    const prenom = String(data.get('nom') || '').trim().split(' ')[0];
-    $('#doneMsg').textContent = prenom
-      ? `Merci ${prenom}. Un conseiller IMMO PLUS vous rappelle sous 24 h ouvrées au ${data.get('tel')}.`
-      : 'Un conseiller IMMO PLUS vous rappelle sous 24 h ouvrées.';
-    if (bar) bar.style.width = '100%';
-    show(4);
+    clear(3);
+
+    const name = $('#name').value.trim();
+    const recap = [
+      `Bonjour Express Automobile, je suis ${name}.`,
+      `Je recherche : ${state.type} — ${state.vehicleState}.`,
+      `Budget : ${$('#budget').value}. Échéance : ${$('#delay').value}.`,
+      `Financement : ${$('#financing').value}. Véhicule à reprendre : ${$('#tradein').value}.`,
+      `Téléphone : ${$('#phone').value.trim()}.`,
+      $('#email').value.trim() ? `E-mail : ${$('#email').value.trim()}.` : '',
+      $('#message').value.trim() ? `Précisions : ${$('#message').value.trim()}` : '',
+    ].filter(Boolean).join('\n');
+
+    $('#doneTitle').textContent = `Merci ${name.split(' ')[0]} !`;
+    $('#doneText').textContent =
+      `Votre demande (${state.type.toLowerCase()} ${state.vehicleState.toLowerCase()}, budget ${$('#budget').value}) est enregistrée. ` +
+      `Un conseiller vous rappelle au ${$('#phone').value.trim()} sous 24 h ouvrées. Pour aller plus vite, poursuivez la conversation sur WhatsApp.`;
+    $('#doneWhatsapp').href = whatsappLink(recap);
+
+    show('done');
+    donePanel.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'center' });
+  });
+
+  $('#resetForm')?.addEventListener('click', () => {
+    form.reset();
+    state.type = '';
+    state.vehicleState = '';
+    $$('.pick button', form).forEach((b) => b.classList.remove('is-active'));
+    show(1);
   });
 })();
 
-/* --------------------------- BARRE D’APPEL MOBILE --------------------------- */
-(function callbar() {
-  const bar = $('.callbar');
-  if (!bar) return;
-  const hero = $('#hero');
-  const watcher = new IntersectionObserver(
-    ([entry]) => bar.classList.toggle('is-visible', !entry.isIntersecting),
-    { threshold: 0.1 }
-  );
-  if (hero) watcher.observe(hero);
-})();
-
-/* ------------------------- CURSEUR + AIMANTATION ------------------------- */
-(function cursor() {
-  const el = $('#cursor');
-  if (!el || REDUCED || window.matchMedia('(hover: none)').matches) return;
-
-  let x = 0, y = 0, rx = 0, ry = 0;
-  document.addEventListener('pointermove', (e) => {
-    x = e.clientX; y = e.clientY;
-    el.style.setProperty('--x', `${x}px`);
-    el.style.setProperty('--y', `${y}px`);
-  });
-
-  const loop = () => {
-    rx += (x - rx) * 0.16;
-    ry += (y - ry) * 0.16;
-    el.style.setProperty('--rx', `${rx}px`);
-    el.style.setProperty('--ry', `${ry}px`);
-    requestAnimationFrame(loop);
-  };
-  loop();
-
-  $$('a, button, .card').forEach((t) => {
-    t.addEventListener('pointerenter', () => el.classList.add('is-hover'));
-    t.addEventListener('pointerleave', () => el.classList.remove('is-hover'));
-  });
-
-  /* Les boutons marqués suivent légèrement le pointeur. */
-  $$('[data-magnetic]').forEach((btn) => {
-    btn.addEventListener('pointermove', (e) => {
-      const r = btn.getBoundingClientRect();
-      const dx = e.clientX - (r.left + r.width / 2);
-      const dy = e.clientY - (r.top + r.height / 2);
-      btn.style.transform = `translate(${dx * 0.18}px, ${dy * 0.28}px)`;
-    });
-    btn.addEventListener('pointerleave', () => { btn.style.transform = ''; });
-  });
-})();
-
-/* ------------------------------- DIVERS ------------------------------- */
-$('#year') && ($('#year').textContent = new Date().getFullYear());
-
-/* Défilement fluide avec compensation de la barre fixe. */
-$$('a[href^="#"]').forEach((a) => {
-  a.addEventListener('click', (e) => {
-    const id = a.getAttribute('href');
-    if (id.length < 2) return;
-    const target = document.querySelector(id);
-    if (!target) return;
-    e.preventDefault();
-    const top = target.getBoundingClientRect().top + window.scrollY - 76;
-    window.scrollTo({ top, behavior: REDUCED ? 'auto' : 'smooth' });
-    history.replaceState(null, '', id);
-  });
-});
+/* ============================ DÉTAILS ============================ */
+$('#year').textContent = String(new Date().getFullYear());

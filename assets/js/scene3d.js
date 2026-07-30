@@ -1,10 +1,17 @@
 /* ==========================================================================
-   IMMO PLUS — scènes 3D temps réel (Three.js).
-   1. Héro   : skyline architectural en lente orbite, parallaxe au pointeur.
-   2. Viewer : maquette de villa manipulable — extérieur, coupe, plan.
-   Le site reste parfaitement lisible si le module ne se charge pas :
-   le poster CSS du héro et le fond du viewer prennent le relais.
+   EXPRESS AUTOMOBILE SÉNÉGAL — scènes 3D temps réel (Three.js).
+
+   1. Héro          : le véhicule sur plateau tournant, halo jaune signature,
+                      traînées de vitesse, parallaxe au pointeur, recul au défilement.
+   2. Configurateur : le même véhicule, manipulable au doigt ou à la souris —
+                      cinq peintures, deux jantes, finition mate, quatre vues.
+
+   Le site reste entièrement lisible si ce module ne se charge pas : le héro
+   garde son fond de marque et le configurateur affiche son message de repli.
    ========================================================================== */
+
+import { buildCar } from './car3d.js';
+import { FINISHES } from './data.js';
 
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -12,462 +19,477 @@ let THREE;
 try {
   THREE = await import('three');
 } catch {
-  console.info('[IMMO PLUS] Three.js indisponible — rendu 2D de repli conservé.');
-  document.getElementById('viewerHint')?.remove();
+  console.info('[Express Automobile] Three.js indisponible — repli 2D conservé.');
+  document.querySelectorAll('[data-webgl-only]').forEach((el) => el.remove());
+  document.querySelectorAll('[data-webgl-fallback]').forEach((el) => el.removeAttribute('hidden'));
 }
 
-const GOLD  = 0xc9a961;
-const CREAM = 0xf4f1ea;
-const INK   = 0x08080a;
+const YELLOW = 0xffc107;
+const GRAPHITE = 0x0d0d0d;
 
-/* Limite le coût GPU sur les écrans très denses. */
 const dpr = () => Math.min(window.devicePixelRatio || 1, 2);
+const lerp = (a, b, t) => a + (b - a) * t;
 
-/* Ne fait tourner la boucle que si le canvas est réellement à l’écran. */
+/* Ne fait tourner une boucle que si son canvas est réellement à l'écran. */
 function whenVisible(el, onChange) {
-  const io = new IntersectionObserver(([e]) => onChange(e.isIntersecting), { threshold: 0.01 });
-  io.observe(el);
+  new IntersectionObserver(([e]) => onChange(e.isIntersecting), { threshold: 0.01 }).observe(el);
 }
 
-/* ======================================================================
-   1. HÉRO — skyline
-   ====================================================================== */
-function buildHero() {
-  const canvas = document.getElementById('scene');
-  if (!canvas || !THREE) return;
-
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+/* Redimensionne d'après la taille réelle du canvas — pas celle de la fenêtre :
+   la carte du configurateur ne fait pas la largeur de l'écran. */
+function fitRenderer(renderer, camera, canvas) {
+  const w = canvas.clientWidth || 1;
+  const h = canvas.clientHeight || 1;
   renderer.setPixelRatio(dpr());
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
 
-  const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(INK, 0.021);
+/* --------------------------------------------------------------------------
+   Environnement de studio généré à la volée : quelques panneaux lumineux dans
+   une boîte sombre, précalculés en carte d'environnement. C'est ce qui donne
+   à la peinture ses reflets longs de showroom, sans fichier HDR à charger.
+   -------------------------------------------------------------------------- */
+function studioEnvironment(renderer) {
+  const env = new THREE.Scene();
 
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 260);
-  camera.position.set(0, 15, 44);
+  const shell = new THREE.Mesh(
+    new THREE.BoxGeometry(28, 16, 28),
+    new THREE.MeshBasicMaterial({ color: 0x15151a, side: THREE.BackSide }),
+  );
+  env.add(shell);
 
-  /* --- Lumières : une lune froide, deux accents dorés au sol --- */
-  scene.add(new THREE.HemisphereLight(0x7f92d8, 0x14141a, 0.95));
+  const panel = (w, h, color, intensity, pos, rot) => {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity) }),
+    );
+    m.position.set(...pos);
+    if (rot) m.rotation.set(...rot);
+    env.add(m);
+  };
 
-  /* Contre-jour : détache les silhouettes du fond noir. */
-  const rim = new THREE.DirectionalLight(0x9fb4ff, 1.1);
-  rim.position.set(22, 16, -28);
-  scene.add(rim);
+  /* Deux softbox au plafond : les reflets filants sur le capot et le pavillon. */
+  panel(16, 3.2, 0xffffff, 3.4, [0, 7.6, -3.4], [Math.PI / 2, 0, 0]);
+  panel(16, 2.2, 0xffffff, 2.6, [0, 7.6, 3.8], [Math.PI / 2, 0, 0]);
+  /* Accent jaune signature sur le flanc gauche. */
+  panel(10, 5, YELLOW, 1.0, [-9, 3.4, 0], [0, Math.PI / 2, 0]);
+  /* Contre-jour froid côté opposé : détache la silhouette du fond. */
+  panel(10, 5, 0xbfd0ff, 0.9, [9, 3.4, 0], [0, -Math.PI / 2, 0]);
 
-  const key = new THREE.DirectionalLight(0xdfe6ff, 1.7);
-  key.position.set(-26, 34, 20);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const texture = pmrem.fromScene(env, 0.03).texture;
+  pmrem.dispose();
+  return texture;
+}
+
+/* Sol de showroom : sombre, poli, il renvoie l'environnement sous la voiture. */
+function showroomFloor(radius = 11) {
+  const floor = new THREE.Mesh(
+    new THREE.CircleGeometry(radius, 72),
+    new THREE.MeshStandardMaterial({
+      color: GRAPHITE, metalness: 0.74, roughness: 0.34, envMapIntensity: 0.55,
+    }),
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  return floor;
+}
+
+/* Anneau jaune du plateau tournant. */
+function stageRing(radius, tube, opacity = 1) {
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(radius, tube, 12, 96),
+    new THREE.MeshBasicMaterial({ color: YELLOW, transparent: true, opacity }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.012;
+  return ring;
+}
+
+function keyLights(scene) {
+  scene.add(new THREE.HemisphereLight(0xdfe4f2, 0x0a0a0c, 0.7));
+
+  const key = new THREE.DirectionalLight(0xffffff, 2.1);
+  key.position.set(6, 9, 7);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
   key.shadow.camera.near = 1;
-  key.shadow.camera.far = 120;
-  key.shadow.camera.left = -60;
-  key.shadow.camera.right = 60;
-  key.shadow.camera.top = 60;
-  key.shadow.camera.bottom = -60;
+  key.shadow.camera.far = 34;
+  key.shadow.camera.left = -8;
+  key.shadow.camera.right = 8;
+  key.shadow.camera.top = 8;
+  key.shadow.camera.bottom = -8;
+  key.shadow.bias = -0.0012;
   scene.add(key);
 
-  const warm1 = new THREE.PointLight(GOLD, 62, 70, 2);
-  warm1.position.set(16, 6, 12);
-  scene.add(warm1);
+  const rim = new THREE.DirectionalLight(YELLOW, 1.8);
+  rim.position.set(-8, 4, -6);
+  scene.add(rim);
 
-  const warm2 = new THREE.PointLight(0xff9d5c, 34, 60, 2);
-  warm2.position.set(-20, 4, -6);
-  scene.add(warm2);
+  /* Contre-jour froid : sans lui, une carrosserie noire se confond avec le
+     fond du showroom et il ne reste qu'une tache sombre à l'écran. */
+  const back = new THREE.DirectionalLight(0xeaf0ff, 1.6);
+  back.position.set(7, 5, -9);
+  scene.add(back);
 
-  /* --- Sol miroir sombre --- */
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(400, 400),
-    new THREE.MeshStandardMaterial({ color: 0x0b0b0e, roughness: 0.28, metalness: 0.85 })
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  scene.add(ground);
-
-  /* --- La ville : volumes bâtis semi-aléatoires mais déterministes --- */
-  const city = new THREE.Group();
-  scene.add(city);
-
-  const shell = new THREE.MeshStandardMaterial({ color: 0x3a3d47, roughness: 0.6, metalness: 0.35 });
-  const glass = new THREE.MeshStandardMaterial({
-    color: 0x2b3948, roughness: 0.06, metalness: 0.95,
-    transparent: true, opacity: 0.95,
-  });
-  const lit = new THREE.MeshStandardMaterial({
-    color: 0x2a2418, emissive: GOLD, emissiveIntensity: 1.1, roughness: 0.4,
-  });
-
-  /* Générateur pseudo-aléatoire à graine : même skyline à chaque visite. */
-  let seed = 20260729;
-  const rnd = () => {
-    seed = (seed * 1664525 + 1013904223) % 4294967296;
-    return seed / 4294967296;
-  };
-
-  const COLS = 11, ROWS = 9, GAP = 6.4;
-  for (let i = 0; i < COLS; i++) {
-    for (let j = 0; j < ROWS; j++) {
-      const x = (i - (COLS - 1) / 2) * GAP + (rnd() - 0.5) * 1.6;
-      const z = (j - (ROWS - 1) / 2) * GAP + (rnd() - 0.5) * 1.6;
-
-      // Une place dégagée au centre : le regard doit respirer.
-      const dist = Math.hypot(x, z);
-      if (dist < 9) continue;
-      if (rnd() < 0.14) continue;
-
-      const h = 2.5 + rnd() * (dist < 26 ? 20 : 11);
-      const w = 2.2 + rnd() * 2.4;
-      const d = 2.2 + rnd() * 2.4;
-
-      const mat = rnd() < 0.3 ? glass : shell;
-      const tower = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      tower.position.set(x, h / 2, z);
-      tower.castShadow = true;
-      tower.receiveShadow = true;
-      city.add(tower);
-
-      // Quelques étages éclairés : c’est ce qui fait vivre la maquette.
-      if (rnd() < 0.55) {
-        const floors = 2 + Math.floor(rnd() * 4);
-        for (let f = 0; f < floors; f++) {
-          const band = new THREE.Mesh(new THREE.BoxGeometry(w * 1.004, 0.09, d * 1.004), lit);
-          band.position.set(x, h * (0.18 + rnd() * 0.72), z);
-          city.add(band);
-        }
-      }
-
-      // Antenne sur les tours les plus hautes.
-      if (h > 17 && rnd() < 0.4) {
-        const mast = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.05, 0.05, 3.2, 6),
-          new THREE.MeshStandardMaterial({ color: GOLD, emissive: GOLD, emissiveIntensity: 0.5, metalness: 1, roughness: 0.3 })
-        );
-        mast.position.set(x, h + 1.6, z);
-        city.add(mast);
-      }
-    }
-  }
-
-  /* --- Poussière lumineuse en suspension --- */
-  const COUNT = 420;
-  const pos = new Float32Array(COUNT * 3);
-  for (let i = 0; i < COUNT; i++) {
-    pos[i * 3]     = (rnd() - 0.5) * 120;
-    pos[i * 3 + 1] = rnd() * 42;
-    pos[i * 3 + 2] = (rnd() - 0.5) * 120;
-  }
-  const dustGeo = new THREE.BufferGeometry();
-  dustGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const dust = new THREE.Points(
-    dustGeo,
-    new THREE.PointsMaterial({ color: GOLD, size: 0.17, transparent: true, opacity: 0.55, depthWrite: false })
-  );
-  scene.add(dust);
-
-  /* --- Anneau doré : la signature graphique de la marque --- */
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(7.4, 0.035, 8, 128),
-    new THREE.MeshStandardMaterial({ color: GOLD, emissive: GOLD, emissiveIntensity: 0.85, metalness: 1, roughness: 0.25 })
-  );
-  ring.rotation.x = Math.PI / 2;
-  ring.position.y = 0.35;
-  scene.add(ring);
-
-  /* --- Interaction : parallaxe pointeur + réponse au défilement --- */
-  const pointer = { x: 0, y: 0 };
-  const eased = { x: 0, y: 0 };
-  window.addEventListener('pointermove', (e) => {
-    pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
-    pointer.y = (e.clientY / window.innerHeight) * 2 - 1;
-  }, { passive: true });
-
-  let scrollY = 0;
-  window.addEventListener('scroll', () => { scrollY = window.scrollY; }, { passive: true });
-
-  const resize = () => {
-    const w = canvas.clientWidth || window.innerWidth;
-    const h = canvas.clientHeight || window.innerHeight;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-  };
-  resize();
-  window.addEventListener('resize', resize);
-
-  let visible = true;
-  whenVisible(canvas, (v) => { visible = v; });
-
-  const clock = new THREE.Clock();
-  const render = () => {
-    requestAnimationFrame(render);
-    if (!visible) return;
-
-    const t = clock.getElapsedTime();
-    eased.x += (pointer.x - eased.x) * 0.045;
-    eased.y += (pointer.y - eased.y) * 0.045;
-
-    if (!REDUCED) {
-      city.rotation.y = t * 0.028;
-      dust.rotation.y = -t * 0.014;
-      ring.rotation.z = t * 0.22;
-      ring.scale.setScalar(1 + Math.sin(t * 0.9) * 0.015);
-    }
-
-    // Le héro s’enfonce doucement quand on descend la page.
-    const depth = Math.min(scrollY / 900, 1);
-    camera.position.x = eased.x * 5.5;
-    camera.position.y = 15 - eased.y * 2.6 + depth * 7;
-    camera.position.z = 44 + depth * 9;
-    camera.lookAt(0, 5 - depth * 2, 0);
-
-    renderer.render(scene, camera);
-  };
-  render();
-
-  canvas.classList.add('is-ready');
+  const fill = new THREE.DirectionalLight(0xa9c0ff, 0.7);
+  fill.position.set(-4, 3, 9);
+  scene.add(fill);
 }
 
 /* ======================================================================
-   2. VIEWER — maquette de villa
+   1. HÉRO
    ====================================================================== */
-function buildViewer() {
-  const canvas = document.getElementById('viewerCanvas');
-  const hint = document.getElementById('viewerHint');
-  if (!canvas || !THREE) return;
+function buildHero() {
+  const canvas = document.getElementById('heroScene');
+  if (!canvas) return;
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(dpr());
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+  scene.fog = new THREE.FogExp2(0x08080a, 0.045);
+  scene.environment = studioEnvironment(renderer);
 
-  scene.add(new THREE.HemisphereLight(0xbcd0ff, 0x101014, 0.75));
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 90);
+  camera.position.set(6.2, 2.4, 6.8);
 
-  const sun = new THREE.DirectionalLight(0xfff0d8, 1.7);
-  sun.position.set(9, 14, 7);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = 60;
-  sun.shadow.camera.left = -16;
-  sun.shadow.camera.right = 16;
-  sun.shadow.camera.top = 16;
-  sun.shadow.camera.bottom = -16;
-  scene.add(sun);
+  keyLights(scene);
+  scene.add(showroomFloor());
+  scene.add(stageRing(3.9, 0.014, 0.85));
+  scene.add(stageRing(4.6, 0.006, 0.35));
 
-  const fill = new THREE.PointLight(GOLD, 26, 30, 2);
-  fill.position.set(-6, 3.4, 5);
-  scene.add(fill);
+  const car = buildCar(THREE);
+  car.applyEnv(scene.environment);
+  car.group.rotation.y = -0.5;
+  scene.add(car.group);
 
-  /* --- Matériaux --- */
-  const M = {
-    stone:  new THREE.MeshStandardMaterial({ color: 0xe8e3d8, roughness: 0.85, metalness: 0.02 }),
-    dark:   new THREE.MeshStandardMaterial({ color: 0x23252b, roughness: 0.7, metalness: 0.25 }),
-    wood:   new THREE.MeshStandardMaterial({ color: 0x8a6540, roughness: 0.75 }),
-    glass:  new THREE.MeshStandardMaterial({
-      color: 0x9fc4d8, roughness: 0.05, metalness: 0.6, transparent: true, opacity: 0.34,
-    }),
-    water:  new THREE.MeshStandardMaterial({
-      color: 0x2f7f96, roughness: 0.06, metalness: 0.75, transparent: true, opacity: 0.86,
-      emissive: 0x0d3a48, emissiveIntensity: 0.4,
-    }),
-    deck:   new THREE.MeshStandardMaterial({ color: 0xc9bda6, roughness: 0.95 }),
-    lawn:   new THREE.MeshStandardMaterial({ color: 0x27301f, roughness: 1 }),
-    gold:   new THREE.MeshStandardMaterial({ color: GOLD, emissive: GOLD, emissiveIntensity: 0.35, metalness: 1, roughness: 0.3 }),
-    inner:  new THREE.MeshStandardMaterial({ color: 0xd8d2c6, roughness: 0.9, transparent: true, opacity: 0 }),
-  };
-
-  const villa = new THREE.Group();
-  scene.add(villa);
-
-  const box = (w, h, d, mat, x, y, z) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    m.position.set(x, y, z);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    villa.add(m);
-    return m;
-  };
-
-  /* Parcelle et terrasse */
-  const plot = box(20, 0.3, 16.4, M.lawn, 0, -0.15, 0);
-  plot.castShadow = false;
-  box(15, 0.12, 11, M.deck, 0.5, 0.04, 1.2).castShadow = false;
-
-  /* Corps principal : rez-de-chaussée traversant */
-  box(9, 3.1, 6.4, M.stone, -1.6, 1.55, -1.4);
-  /* Volume haut en porte-à-faux, matière sombre */
-  const upper = box(7.4, 2.7, 5.2, M.dark, -0.6, 4.45, -1.9);
-  /* Casquette de toit en débord */
-  const roof = box(9.8, 0.26, 6.8, M.dark, -1.4, 5.92, -1.7);
-  /* Aile basse côté jardin */
-  box(4.6, 2.6, 4.4, M.stone, 4.6, 1.3, 0.6);
-  /* Bardage bois de l’entrée */
-  box(0.22, 3.1, 4.2, M.wood, -6.15, 1.55, -1.4);
-
-  /* Baies vitrées toute hauteur */
-  box(8.9, 2.7, 0.1, M.glass, -1.6, 1.5, 1.85);
-  box(0.1, 2.4, 6.2, M.glass, 2.92, 1.5, -1.4);
-  box(7.2, 2.2, 0.1, M.glass, -0.6, 4.45, 0.75);
-  box(4.4, 2.1, 0.1, M.glass, 4.6, 1.25, 2.85);
-
-  /* Fins montants dorés : l’œil accroche le détail */
-  for (let i = -2; i <= 2; i++) {
-    box(0.06, 2.7, 0.06, M.gold, -1.6 + i * 2.1, 1.5, 1.9);
+  /* --- Traînées de vitesse : les barres du monogramme, en mouvement ------- */
+  const streaks = [];
+  for (let i = 0; i < 14; i++) {
+    const len = 1.6 + Math.random() * 3.4;
+    const s = new THREE.Mesh(
+      new THREE.BoxGeometry(len, 0.018, 0.018),
+      new THREE.MeshBasicMaterial({
+        color: YELLOW, transparent: true, opacity: 0.12 + Math.random() * 0.35,
+      }),
+    );
+    s.position.set(-14 + Math.random() * 28, 0.25 + Math.random() * 3.2, -3 - Math.random() * 7);
+    s.userData.speed = 5 + Math.random() * 12;
+    scene.add(s);
+    streaks.push(s);
   }
 
-  /* Piscine à débordement + margelle */
-  box(8.4, 0.24, 3.9, M.deck, 1.4, 0.02, 5.4).castShadow = false;
-  const pool = box(7.6, 0.42, 3.1, M.water, 1.4, 0.12, 5.4);
-  pool.castShadow = false;
+  /* --- Poussière en suspension : profondeur et vie dans les faisceaux ----- */
+  const dustCount = 260;
+  const positions = new Float32Array(dustCount * 3);
+  for (let i = 0; i < dustCount; i++) {
+    positions[i * 3]     = (Math.random() - 0.5) * 22;
+    positions[i * 3 + 1] = Math.random() * 7;
+    positions[i * 3 + 2] = (Math.random() - 0.5) * 20;
+  }
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({
+    color: 0xffe08a, size: 0.035, transparent: true, opacity: 0.5, depthWrite: false,
+  }));
+  scene.add(dust);
 
-  /* Végétation : cyprès stylisés */
-  const cypressGeo = new THREE.ConeGeometry(0.5, 3.4, 7);
-  const cypressMat = new THREE.MeshStandardMaterial({ color: 0x2c3b2b, roughness: 1 });
-  [[-8.4, -5.2], [-8.4, 3.4], [8.6, -4.4], [9.2, 4.6], [-2.2, -6.8], [3.6, -6.4]].forEach(([x, z]) => {
-    const c = new THREE.Mesh(cypressGeo, cypressMat);
-    c.position.set(x, 1.7, z);
-    c.castShadow = true;
-    villa.add(c);
+  /* --- Interaction : parallaxe pointeur + recul au défilement ------------- */
+  const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+  if (!REDUCED) {
+    window.addEventListener('pointermove', (e) => {
+      pointer.tx = (e.clientX / window.innerWidth - 0.5) * 2;
+      pointer.ty = (e.clientY / window.innerHeight - 0.5) * 2;
+    }, { passive: true });
+  }
+
+  let scrollT = 0;
+  const onScroll = () => {
+    const h = window.innerHeight || 1;
+    scrollT = Math.min(1, Math.max(0, window.scrollY / h));
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  fitRenderer(renderer, camera, canvas);
+  window.addEventListener('resize', () => fitRenderer(renderer, camera, canvas));
+
+  const target = new THREE.Vector3(0, 0.78, 0);
+  let running = true;
+  whenVisible(canvas, (v) => {
+    running = v;
+    if (v) requestAnimationFrame(frame);
   });
 
-  /* Cloisons intérieures : révélées en vue « coupe » */
-  const interior = new THREE.Group();
-  villa.add(interior);
-  const wall = (w, h, d, x, y, z) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M.inner);
-    m.position.set(x, y, z);
-    interior.add(m);
-    return m;
-  };
-  wall(0.16, 2.7, 6.2, -0.4, 1.45, -1.4);   // séparation séjour / nuit
-  wall(4.4, 2.7, 0.16, -3.8, 1.45, -1.6);   // cuisine
-  wall(0.16, 2.4, 5, 1.4, 4.35, -1.9);      // étage : suite parentale
-  wall(3.4, 2.4, 0.16, -2.4, 4.35, -2.4);   // étage : chambre d’amis
-  interior.visible = false;
+  const clock = new THREE.Clock();
 
-  /* --- Cadrage et vues --- */
+  function frame() {
+    if (!running) return;
+    requestAnimationFrame(frame);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const t = clock.elapsedTime;
+
+    if (!REDUCED) {
+      car.group.rotation.y += dt * 0.16;
+
+      pointer.x = lerp(pointer.x, pointer.tx, 0.05);
+      pointer.y = lerp(pointer.y, pointer.ty, 0.05);
+
+      for (const s of streaks) {
+        s.position.x += s.userData.speed * dt;
+        if (s.position.x > 16) {
+          s.position.x = -16;
+          s.position.y = 0.25 + Math.random() * 3.2;
+          s.position.z = -3 - Math.random() * 7;
+        }
+      }
+
+      dust.rotation.y = t * 0.012;
+      dust.position.y = Math.sin(t * 0.35) * 0.18;
+    }
+
+    /* Le champ de vision est vertical : en portrait, il faut reculer, sinon le
+       véhicule sort du cadre par les côtés. */
+    const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
+    const fit = aspect < 1 ? 1.8 : aspect < 1.5 ? 1.28 : 1;
+
+    /* Sur grand écran, la voiture se décale à droite pour dégager le texte. */
+    target.x = aspect > 1.5 ? -1.4 : 0;
+
+    /* Le véhicule s'éloigne et se recentre à mesure qu'on entre dans la page. */
+    const dist = (10.4 + scrollT * 4.4) * fit;
+    const angle = -0.72 + pointer.x * 0.16;
+    camera.position.x = target.x - Math.sin(angle) * dist;
+    camera.position.z = Math.cos(angle) * dist;
+    camera.position.y = 2.4 + scrollT * 1.6 - pointer.y * 0.5;
+    camera.lookAt(target);
+
+    renderer.render(scene, camera);
+  }
+
+  requestAnimationFrame(frame);
+  canvas.closest('[data-scene-wrap]')?.classList.add('is-live');
+}
+
+/* ======================================================================
+   2. CONFIGURATEUR
+   ====================================================================== */
+function buildConfigurator() {
+  const canvas = document.getElementById('configScene');
+  if (!canvas) return;
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+  scene.environment = studioEnvironment(renderer);
+
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 80);
+
+  keyLights(scene);
+  scene.add(showroomFloor(9));
+  scene.add(stageRing(3.7, 0.012, 0.8));
+
+  const car = buildCar(THREE);
+  car.applyEnv(scene.environment);
+  scene.add(car.group);
+
+  /* --- État de caméra : on interpole toujours vers une cible --------------
+     azimut et élévation en radians, distance en unités monde. */
+  /* L'azimut est mesuré depuis l'axe des z : 0 = flanc droit, +π/2 = face
+     avant, −π/2 = face arrière. D'où les valeurs ci-dessous. */
+  const view = { az: 0.95, el: 0.22, dist: 10.4 };
+  const goal = { ...view };
+  const target = new THREE.Vector3(0, 0.82, 0);
+
   const VIEWS = {
-    ext: { pos: [19.5, 11.5, 19.5], look: [0, 2.4, 0.6] },
-    cut: { pos: [18, 10, 18], look: [-0.8, 2.8, 0] },
-    // Jamais parfaitement à la verticale : lookAt deviendrait instable.
-    top: { pos: [0.4, 28, 10], look: [0, 0.4, 0.4] },
-  };
-  let view = 'ext';
-  const target = new THREE.Vector3(...VIEWS.ext.look);
-  const camTarget = new THREE.Vector3(...VIEWS.ext.pos);
-  camera.position.copy(camTarget);
-
-  const setView = (name) => {
-    view = name;
-    camTarget.set(...VIEWS[name].pos);
-    target.set(...VIEWS[name].look);
-    // Coupe et plan montrent tous deux la distribution intérieure.
-    interior.visible = name !== 'ext';
-    yaw = name === 'top' ? 0.79 : yaw;
+    '3-4':   { az: 0.95, el: 0.22, dist: 10.4 },
+    profil:  { az: 0, el: 0.09, dist: 10.0 },
+    arriere: { az: -2.30, el: 0.22, dist: 10.4 },
+    zenith:  { az: 0.95, el: 0.95, dist: 11.2 },
   };
 
-  document.querySelectorAll('.viewer__ctrls button').forEach((b) => {
-    b.addEventListener('click', () => {
-      document.querySelectorAll('.viewer__ctrls button').forEach((o) => o.classList.remove('is-active'));
-      b.classList.add('is-active');
-      setView(b.dataset.view);
-    });
-  });
+  const hint = document.getElementById('configHint');
 
-  /* --- Rotation à la souris / au doigt, avec inertie --- */
-  let yaw = 0.79, pitch = 0.42, vYaw = 0, dragging = false, lastX = 0, lastY = 0, touched = false;
+  /* --- Rotation au doigt / à la souris, avec inertie ---------------------- */
+  let dragging = false, lastX = 0, lastY = 0, velocity = 0, auto = !REDUCED;
 
-  const down = (e) => {
+  canvas.addEventListener('pointerdown', (e) => {
     dragging = true;
+    velocity = 0;
     lastX = e.clientX; lastY = e.clientY;
     canvas.setPointerCapture?.(e.pointerId);
-    if (!touched) { touched = true; hint?.classList.add('is-gone'); }
-  };
-  const move = (e) => {
+    canvas.classList.add('is-dragging');
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
     if (!dragging) return;
     const dx = e.clientX - lastX;
     const dy = e.clientY - lastY;
     lastX = e.clientX; lastY = e.clientY;
-    yaw -= dx * 0.006;
-    vYaw = -dx * 0.0006;
-    pitch = Math.max(0.1, Math.min(1.15, pitch - dy * 0.004));
+    goal.az -= dx * 0.006;
+    goal.el = Math.min(1.15, Math.max(-0.05, goal.el + dy * 0.004));
+    velocity = -dx * 0.006;
+    auto = false;
+    document.getElementById('spinToggle')?.classList.remove('is-active');
+    hint?.classList.add('is-hidden');
+  });
+
+  const endDrag = (e) => {
+    dragging = false;
+    canvas.releasePointerCapture?.(e.pointerId);
+    canvas.classList.remove('is-dragging');
   };
-  const up = () => { dragging = false; };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
 
-  canvas.addEventListener('pointerdown', down);
-  canvas.addEventListener('pointermove', move);
-  canvas.addEventListener('pointerup', up);
-  canvas.addEventListener('pointercancel', up);
-  canvas.addEventListener('pointerleave', up);
+  /* Le doigt fait tourner la voiture, il ne fait pas défiler la page. */
+  canvas.style.touchAction = 'none';
 
-  const resize = () => {
-    const w = canvas.clientWidth || 600;
-    const h = canvas.clientHeight || 450;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+  /* Au clavier : les flèches font tourner, comme le glisser. */
+  canvas.addEventListener('keydown', (e) => {
+    const step = 0.22;
+    if (e.key === 'ArrowLeft')  { goal.az += step; auto = false; e.preventDefault(); }
+    if (e.key === 'ArrowRight') { goal.az -= step; auto = false; e.preventDefault(); }
+    if (e.key === 'ArrowUp')    { goal.el = Math.min(1.15, goal.el + 0.12); e.preventDefault(); }
+    if (e.key === 'ArrowDown')  { goal.el = Math.max(-0.05, goal.el - 0.12); e.preventDefault(); }
+  });
+
+  /* --- Commandes de l'interface ------------------------------------------ */
+  let currentFinish = FINISHES[0];
+  let matte = false;
+
+  const setPressed = (nodes, active) => {
+    nodes.forEach((n) => {
+      const on = n === active;
+      n.classList.toggle('is-active', on);
+      n.setAttribute('aria-pressed', String(on));
+    });
   };
-  resize();
-  window.addEventListener('resize', resize);
 
-  let visible = true;
-  whenVisible(canvas, (v) => { visible = v; });
+  const finishName = document.getElementById('finishName');
+  const label = () => currentFinish.label + (matte ? ' · finition mate' : '');
+
+  const swatches = [...document.querySelectorAll('[data-finish]')];
+  swatches.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const f = FINISHES.find((x) => x.key === btn.dataset.finish);
+      if (!f) return;
+      currentFinish = f;
+      car.setFinish(f, { matte });
+      setPressed(swatches, btn);
+      if (finishName) finishName.textContent = label();
+    });
+  });
+
+  const matteBtn = document.getElementById('matteToggle');
+  matteBtn?.addEventListener('click', () => {
+    matte = !matte;
+    car.setFinish(currentFinish, { matte });
+    matteBtn.classList.toggle('is-active', matte);
+    matteBtn.setAttribute('aria-pressed', String(matte));
+    if (finishName) finishName.textContent = label();
+  });
+
+  const wheelBtns = [...document.querySelectorAll('[data-wheels]')];
+  wheelBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      car.setWheels(btn.dataset.wheels);
+      setPressed(wheelBtns, btn);
+    });
+  });
+
+  const viewBtns = [...document.querySelectorAll('[data-view]')];
+  viewBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const v = VIEWS[btn.dataset.view];
+      if (!v) return;
+      Object.assign(goal, v);
+      auto = false;
+      document.getElementById('spinToggle')?.classList.remove('is-active');
+      setPressed(viewBtns, btn);
+      hint?.classList.add('is-hidden');
+    });
+  });
+
+  const lightsBtn = document.getElementById('lightsToggle');
+  let lightsOn = true;
+  lightsBtn?.addEventListener('click', () => {
+    lightsOn = !lightsOn;
+    car.setLights(lightsOn);
+    lightsBtn.classList.toggle('is-active', lightsOn);
+    lightsBtn.setAttribute('aria-pressed', String(lightsOn));
+  });
+
+  const spinBtn = document.getElementById('spinToggle');
+  spinBtn?.classList.toggle('is-active', auto);
+  spinBtn?.addEventListener('click', () => {
+    auto = !auto;
+    spinBtn.classList.toggle('is-active', auto);
+    spinBtn.setAttribute('aria-pressed', String(auto));
+    hint?.classList.add('is-hidden');
+  });
+
+  fitRenderer(renderer, camera, canvas);
+  window.addEventListener('resize', () => fitRenderer(renderer, camera, canvas));
+  new ResizeObserver(() => fitRenderer(renderer, camera, canvas)).observe(canvas);
+
+  let running = false;
+  whenVisible(canvas, (v) => {
+    running = v;
+    if (v) requestAnimationFrame(frame);
+  });
 
   const clock = new THREE.Clock();
-  const look = new THREE.Vector3();
 
-  const render = () => {
-    requestAnimationFrame(render);
-    if (!visible) return;
+  function frame() {
+    if (!running) return;
+    requestAnimationFrame(frame);
+    const dt = Math.min(clock.getDelta(), 0.05);
 
-    const t = clock.getElapsedTime();
+    if (auto && !dragging) goal.az -= dt * 0.22;
 
-    // Rotation libre tant que l’utilisateur ne tient pas la maquette.
-    if (!dragging) {
-      vYaw *= 0.94;
-      yaw += vYaw + (REDUCED ? 0 : 0.0016);
+    /* Inertie : la voiture continue un court instant après le relâchement. */
+    if (!dragging && Math.abs(velocity) > 0.0001) {
+      goal.az += velocity;
+      velocity *= 0.93;
     }
 
-    const radius = Math.hypot(camTarget.x, camTarget.z);
-    const wanted = new THREE.Vector3(
-      Math.sin(yaw) * radius,
-      camTarget.y,
-      Math.cos(yaw) * radius
+    view.az   = lerp(view.az,   goal.az,   0.10);
+    view.el   = lerp(view.el,   goal.el,   0.10);
+    view.dist = lerp(view.dist, goal.dist, 0.08);
+
+    /* Même correction qu'au héro : cadre étroit, caméra plus loin. */
+    const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
+    const dist = view.dist * (aspect < 1 ? 1.45 : aspect < 1.5 ? 1.18 : 1);
+
+    const cosEl = Math.cos(view.el);
+    camera.position.set(
+      Math.sin(view.az) * cosEl * dist,
+      Math.max(0.35, Math.sin(view.el) * dist + 0.9),
+      Math.cos(view.az) * cosEl * dist,
     );
-    if (view === 'top') { wanted.set(0.4, 28, 10); }
-    else { wanted.y = camTarget.y * (0.55 + pitch * 0.9); }
-
-    camera.position.lerp(wanted, 0.07);
-    look.lerp(target, 0.07);
-    camera.lookAt(look);
-
-    // Les cloisons apparaissent en fondu, jamais d’un coup.
-    const wantedOpacity = view === 'ext' ? 0 : 0.92;
-    M.inner.opacity += (wantedOpacity - M.inner.opacity) * 0.1;
-    roof.visible = !(view !== 'ext' && M.inner.opacity > 0.3);
-    upper.material = view === 'ext' ? M.dark : M.glass;
-
-    // Frémissement de l’eau et lumière d’intérieur qui respire.
-    if (!REDUCED) {
-      pool.position.y = 0.12 + Math.sin(t * 1.2) * 0.012;
-      M.water.emissiveIntensity = 0.35 + Math.sin(t * 0.8) * 0.12;
-      fill.intensity = 24 + Math.sin(t * 1.6) * 5;
-    }
+    camera.lookAt(target);
 
     renderer.render(scene, camera);
-  };
-  render();
+  }
+
+  requestAnimationFrame(frame);
+  canvas.closest('[data-scene-wrap]')?.classList.add('is-live');
 }
 
-/* ---------------------------------------------------------------------- */
 if (THREE) {
-  try {
-    buildHero();
-    buildViewer();
-  } catch (err) {
-    console.warn('[IMMO PLUS] Scène 3D interrompue :', err);
-  }
+  buildHero();
+  buildConfigurator();
 }
