@@ -39,6 +39,33 @@ export function whatsappLink(message) {
 
 export const VEHICLES = [
   {
+    id: 'range-rover-sport-svr-2016',
+    brand: 'Range Rover',
+    model: 'Sport SVR',
+    year: 2016,
+    state: 'occasion',
+    type: 'suv',
+    price: 18000000,
+    negotiable: true,
+    km: 85177,
+    fuel: 'Essence',
+    gearbox: 'Automatique',
+    engine: 'V8 suralimenté',
+    color: 'Rouge et noir',
+    seats: 5,
+    warranty: '12 mois Express',
+    tag: 'Exclusivité',
+    images: [
+      { src: './assets/img/svr-2016-profil.webp', alt: 'Range Rover Sport SVR 2016 bicolore rouge et noir, vue trois quarts avant' },
+      { src: './assets/img/svr-2016-avant.webp', alt: 'Face avant du Range Rover Sport SVR avec sa calandre et ses prises d’air spécifiques' },
+      { src: './assets/img/svr-2016-arriere.webp', alt: 'Arrière du Range Rover Sport SVR, badge Supercharged et quadruple sortie d’échappement' },
+      { src: './assets/img/svr-2016-planche-de-bord.webp', alt: 'Planche de bord en cuir rouge et noir avec double écran tactile' },
+      { src: './assets/img/svr-2016-sieges-arriere.webp', alt: 'Places arrière en cuir rouge, écrans de divertissement et toit panoramique' },
+    ],
+    pitch: 'La version la plus radicale du Sport : V8 suralimenté, quadruple sortie d’échappement et habitacle cuir rouge et noir. Une présence que peu de véhicules égalent sur les routes de Dakar.',
+    features: ['Toit ouvrant panoramique', 'Sellerie cuir rouge et noir', 'Double écran tactile', 'Écrans de divertissement arrière', 'Caméra de recul', 'Climatisation bizone', 'Sièges électriques', 'Hayon électrique', 'Rétroviseurs électriques', 'Commandes au volant', 'Jantes alliage'],
+  },
+  {
     id: 'grandeur-2016-blanche',
     brand: 'Hyundai',
     model: 'Grandeur HG',

@@ -11,9 +11,10 @@ finitions, un simulateur de financement et un tunnel de demande en trois
 **Téléphone / WhatsApp :** +221 75 630 50 95
 **Marché :** Dakar et tout le Sénégal — prix en francs CFA (XOF)
 
-> **État du stock :** les deux Hyundai Grandeur HG 2016 (blanche et noire) sont
-> des véhicules réels, avec leurs photos et leurs caractéristiques. Les huit
-> autres entrées, les avis et l’adresse restent des exemples de démonstration : à remplacer au fur et à mesure, ou à
+> **État du stock :** le Range Rover Sport SVR 2016 et les deux Hyundai Grandeur
+> HG 2016 (blanche et noire) sont des véhicules réels, avec leurs photos et
+> leurs caractéristiques. Les huit autres entrées, les avis et l’adresse
+> restent des exemples de démonstration : à remplacer au fur et à mesure, ou à
 > supprimer avant la mise en ligne publique (voir « Modifier le contenu »).
 > Le numéro de téléphone, lui, est bien celui de la marque.
 
@@ -127,7 +128,9 @@ for f in *.jpg; do cwebp -q 82 -resize 1400 0 "$f" -o "${f%.jpg}.webp"; done
   toucher. `state` vaut `neuf` ou `occasion` ; `type` vaut `suv`, `berline`,
   `pickup` ou `citadine` — ce sont les clés utilisées par les filtres. La
   motorisation s’écrit dans `engine` (cylindrée, ex. `'2.0 L'`) ou dans `power`
-  (puissance, ex. `'204 ch'`) : la fiche affiche l’un ou l’autre.
+  (puissance, ex. `'204 ch'`) : la fiche affiche l’un ou l’autre. `color` ajoute
+  la teinte aux puces et au message WhatsApp ; `negotiable: true` remplace
+  « Prix ferme » par « Prix à débattre » sur la fiche.
 - **Filtres** : tableau `FILTERS`, chaque puce porte son propre test.
 - **Finitions du configurateur** : tableau `FINISHES` (libellé, pastille CSS,
   couleur 3D, métal et rugosité).

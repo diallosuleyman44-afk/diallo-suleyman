@@ -282,7 +282,10 @@ function renderCars(key) {
           </ul>
 
           <div class="modal-foot">
-            <span class="price"><b>${prixExact(v.price)}</b><span>Prix ferme, hors immatriculation</span></span>
+            <span class="price">
+              <b>${prixExact(v.price)}</b>
+              <span>${v.negotiable ? 'Prix à débattre' : 'Prix ferme'}, hors immatriculation</span>
+            </span>
             <span class="modal-actions">
               <a class="btn btn-primary" href="${whatsappLink(msg)}" target="_blank" rel="noopener">
                 <svg aria-hidden="true"><use href="#i-whatsapp"/></svg> Réserver un essai
